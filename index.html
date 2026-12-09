@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sports Highlights Hub</title>
-<meta name="claude:search" content="Mobile-first sports highlights finder, Stage 1 interface. Pick MLB, NFL, NBA or College (football or baseball), choose a team or all teams, pick a date such as yesterday, then press Search. A Standings tab shows league tables plus a team's upcoming and completed games. Looks like a simple phone app with bottom navigation.">
+<meta name="claude:search" content="Mobile-first sports highlights finder, Stage 1 interface. Pick MLB, NFL, NBA or College (football or baseball), choose a team or all teams, pick yesterday, the last 7 days or all dates, then press Search. A Standings tab shows league tables plus a team's upcoming and completed games. Looks like a simple phone app with bottom navigation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--tx:#14181f;--mu:#5b6575;--ac:#1d4ed8;--acx:#fff;--bd:#dde2ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -39,6 +39,7 @@ tr.sel td{background:color-mix(in srgb,var(--ac) 14%,transparent);font-weight:70
 .sw input{width:20px;height:20px}
 h3{margin:0 0 8px;font-size:16px}
 .vid{display:flex;gap:10px;margin-bottom:12px;cursor:pointer}.vid img{width:120px;height:68px;object-fit:cover;border-radius:8px}.vid.play{display:block}
+.game{padding:12px 0;border-bottom:1px solid var(--bd)}.game .vid{margin:8px 0 0}.warn{color:#d97706;font-weight:600;margin-top:6px}summary{cursor:pointer;margin-top:6px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -56,8 +57,8 @@ h3{margin:0 0 8px;font-size:16px}
     <div class="card">
       <label for="team">Team</label>
       <select id="team"></select>
-      <div id="dateBox"><label class="gap" for="date">Date</label>
-      <input type="date" id="date">
+      <div id="dateBox"><label class="gap">Date</label>
+      
       <div class="row gap" id="quick"></div></div>
     </div>
     <button id="go">Search</button>
@@ -105,9 +106,9 @@ function draw(){
   $("#sub").hidden=!opts.length;
   $("#sub").innerHTML=opts.map(s=>`<button class="chip${s===cur?" on":""}" data-s="${s}">${s}</button>`).join("");
   $("#team").innerHTML=["All Teams",...teams].map(t=>`<option${t===st.team?" selected":""}>${t}</option>`).join("");
-  const q=[["Yesterday","day",iso(ago(1))],["2 Days Ago","day",iso(ago(2))],["Last 7 Days","week",""]];
-  $("#quick").innerHTML=q.map(([t,m,d])=>`<button class="chip${st.mode===m&&(m==="week"||st.date===d)?" on":""}" data-m="${m}" data-d="${d}">${t}</button>`).join("");
-  $("#date").value=st.date;$("#date").max=iso(ago(0));
+  const q=[["Yesterday","day",iso(ago(1))],["2 Days Ago","day",iso(ago(2))],["Last 7 Days","week",""],["All Dates","all",""]];
+  $("#quick").innerHTML=q.map(([t,m,d])=>`<button class="chip${st.mode===m&&(m!=="day"||st.date===d)?" on":""}" data-m="${m}" data-d="${d}">${t}</button>`).join("");
+  
   const hs=st.tab==="home"||st.tab==="stand";$("#home").hidden=!hs;$("#other").hidden=hs;$("#dateBox").hidden=st.tab!=="home";$("#go").hidden=st.tab!=="home";if(st.tab!=="home")$("#res").hidden=true;
   if(st.tab!=="home"){$("#other h2").textContent=names[st.tab];$("#otherTxt").textContent=notes[st.tab];}
   $("#standBox").hidden=st.tab!=="stand";
@@ -120,17 +121,29 @@ function draw(){
   }
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===st.tab));
 }
-function when(){return st.mode==="week"?fmt(ago(7))+" – "+fmt(ago(1)):fmt(parse(st.date));}
+function when(){return st.mode==="all"?"All dates":st.mode==="week"?fmt(ago(7))+" – "+fmt(ago(1)):fmt(parse(st.date));}
 
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const row=v=>`<div class="vid" data-v="${esc(v.id)}"><img src="${esc(v.thumb)}" alt=""><div><strong>${esc(v.title)}</strong><div class="mu">Uploaded ${fmt(new Date(v.published))}</div></div></div>`;
+const card=g=>{
+  const more=g.videos.slice(1);
+  const fin=g.state==="ok"||g.state==="missing"||g.state==="unchecked";
+  let body="";
+  if(g.state==="ok")body=row(g.videos[0])+(more.length?`<details><summary class="mu">${more.length} more video${more.length>1?"s":""} for this game</summary>${more.map(row).join("")}</details>`:"");
+  else if(g.state==="missing")body=`<div class="warn">⚠️ Highlights missing for this game</div>`;
+  else if(g.state==="unchecked")body=`<div class="mu">Not checked: older than the videos loaded so far.</div>`;
+  else body=`<div class="mu">${g.state==="live"?"In progress":"Upcoming"}</div>`;
+  return `<div class="game"><strong>${esc(g.away)} at ${esc(g.home)}</strong><div class="mu">Game date ${fmt(parse(g.date))}${fin?" · Final "+g.aScore+"–"+g.hScore:""}</div>${body}</div>`;
+};
 async function search(){
   const r=$("#res");r.hidden=false;r.textContent="Loading…";
-  if(st.league==="College"){r.textContent="College channels are not connected yet.";return;}
+  if(st.league!=="NBA"){r.textContent=st.league+" is not connected yet. NBA comes first.";return;}
+  const wk=st.mode==="week";
+  const q=new URLSearchParams({league:"NBA",team:st.team==="All Teams"?"":st.team,from:st.mode==="all"?"2000-01-01":wk?iso(ago(7)):st.date,to:wk||st.mode==="all"?iso(ago(1)):st.date});
   try{
-    const q=new URLSearchParams({league:st.league,team:st.team==="All Teams"?"":st.team});
-    const res=await fetch("/api/videos?"+q);const d=await res.json();
+    const res=await fetch("/api/highlights?"+q);const d=await res.json();
     if(!res.ok)throw new Error(d.error||"Request failed");
-    r.innerHTML=d.videos.length?d.videos.map(v=>`<div class="vid" data-v="${esc(v.id)}"><img src="${esc(v.thumb)}" alt=""><div><strong>${esc(v.title)}</strong><div class="mu">Uploaded ${fmt(new Date(v.published))}</div></div></div>`).join(""):"No highlights found for this team and date.";
+    r.innerHTML=d.games.length?d.games.map(card).join(""):"No games found for this team and date.";
     r.querySelectorAll("[data-v]").forEach(el=>el.onclick=()=>{el.classList.add("play");el.innerHTML=`<iframe src="https://www.youtube.com/embed/${el.dataset.v}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px"></iframe>`;});
   }catch(e){r.textContent="Could not load highlights: "+e.message;}
 }
@@ -145,7 +158,7 @@ document.addEventListener("click",e=>{
 });
 $("#team").addEventListener("change",e=>{st.team=e.target.value;if(st.tab==="stand")draw();});
 document.addEventListener("change",e=>{if(e.target.id==="past"){st.past=e.target.checked;draw();}});
-$("#date").addEventListener("change",e=>{if(e.target.value){st.date=e.target.value;st.mode="day";draw();}});
+
 draw();
 </script>
 </body>
