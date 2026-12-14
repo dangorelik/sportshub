@@ -5,6 +5,7 @@ const mem = {};
 const fresh = (k, ms) => (mem[k] && Date.now() - mem[k].t < ms ? mem[k].v : null);
 const save = (k, v) => ((mem[k] = { t: Date.now(), v }), v);
 const n = (d) => d.replace(/-/g, "");
+const ESPN_HDRS = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "application/json" };
 const SPORT5 = "https://vod.sport5.co.il/?Vc=147&Vi=572268";
 const country = (req) => {
   const q = String(req.query.country || "").toUpperCase();
@@ -33,7 +34,7 @@ async function loadSeason(y) {
   const k = "s" + y;
   const hit = fresh(k, 15 * 60e3);
   if (hit) return hit;
-  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/isr.1/scoreboard?limit=1000&dates=" + n(y + "-07-15") + "-" + n(y + 1 + "-06-30"));
+  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/isr.1/scoreboard?limit=1000&dates=" + n(y + "-07-15") + "-" + n(y + 1 + "-06-30"), { headers: ESPN_HDRS });
   if (!r.ok) throw new Error("Schedule source error " + r.status);
   const j = await r.json();
   const games = (j.events || []).map((e) => {

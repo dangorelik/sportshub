@@ -22,6 +22,7 @@ const HDRS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
   "Accept": "application/json", "Referer": "https://www.nba.com/", "Origin": "https://www.nba.com",
 };
+const ESPN_HDRS = { "User-Agent": HDRS["User-Agent"], "Accept": "application/json" };
 const NBA_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json";
 
 async function scheduleNbaOfficial() {
@@ -52,7 +53,7 @@ async function scheduleNbaEspn(from, to) {
   const k = "espn|" + f + "|" + to;
   const hit = fresh(k, 15 * 60e3);
   if (hit) return hit;
-  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?limit=1000&dates=" + nd(f) + "-" + nd(to));
+  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?limit=1000&dates=" + nd(f) + "-" + nd(to), { headers: ESPN_HDRS });
   if (!r.ok) throw new Error("Backup schedule error " + r.status);
   const j = await r.json();
   const games = (j.events || []).map((e) => {
@@ -99,7 +100,7 @@ async function scheduleMlbOfficial(from, to) {
 }
 
 async function scheduleMlbEspn(from, to) {
-  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?limit=1000&dates=" + nd(from) + "-" + nd(to));
+  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?limit=1000&dates=" + nd(from) + "-" + nd(to), { headers: ESPN_HDRS });
   if (!r.ok) throw new Error("Backup schedule error " + r.status);
   const j = await r.json();
   return (j.events || []).map((e) => {
@@ -131,7 +132,7 @@ async function scheduleNfl(from, to) {
   const k = "nfl|" + from + "|" + to;
   const hit = fresh(k, 15 * 60e3);
   if (hit) return hit;
-  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=1000&dates=" + nd(from) + "-" + nd(to));
+  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=1000&dates=" + nd(from) + "-" + nd(to), { headers: ESPN_HDRS });
   if (!r.ok) throw new Error("Schedule source error " + r.status);
   const j = await r.json();
   const games = (j.events || []).filter((e) => !(e.season && e.season.type === 1)).map((e) => {
