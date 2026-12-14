@@ -23,6 +23,23 @@ const HDRS = {
   "Accept": "application/json", "Referer": "https://www.nba.com/", "Origin": "https://www.nba.com",
 };
 const ESPN_HDRS = { "User-Agent": HDRS["User-Agent"], "Accept": "application/json" };
+/* ---------- ESPN scoreboard helper (single day, range, or day-by-day fallback) ---------- */
+async function espnGet(path, dates, limit) {
+  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/" + path + "/scoreboard?" + (limit ? "limit=" + limit + "&" : "") + "dates=" + dates, { headers: ESPN_HDRS });
+  if (!r.ok) throw new Error("Backup schedule error " + r.status + " (" + path + " " + dates + ")");
+  return ((await r.json()).events) || [];
+}
+async function espnEvents(path, from, to) {
+  if (from === to) return espnGet(path, nd(from));
+  try { return await espnGet(path, nd(from) + "-" + nd(to), 1000); }
+  catch (e) {
+    const days = [];
+    for (let d = from; d <= to && days.length < 45; d = addDays(d, 1)) days.push(d);
+    const parts = await Promise.all(days.map((d) => espnGet(path, nd(d))));
+    return parts.flat();
+  }
+}
+
 const NBA_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json";
 
 async function scheduleNbaOfficial() {
@@ -53,10 +70,7 @@ async function scheduleNbaEspn(from, to) {
   const k = "espn|" + f + "|" + to;
   const hit = fresh(k, 15 * 60e3);
   if (hit) return hit;
-  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?limit=1000&dates=" + nd(f) + "-" + nd(to), { headers: ESPN_HDRS });
-  if (!r.ok) throw new Error("Backup schedule error " + r.status);
-  const j = await r.json();
-  const games = (j.events || []).map((e) => {
+  const games = (await espnEvents("basketball/nba", f, to)).map((e) => {
     const c = e.competitions[0].competitors;
     const h = c.find((x) => x.homeAway === "home"), a = c.find((x) => x.homeAway === "away");
     const st = e.status.type.state;
@@ -100,10 +114,7 @@ async function scheduleMlbOfficial(from, to) {
 }
 
 async function scheduleMlbEspn(from, to) {
-  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?limit=1000&dates=" + nd(from) + "-" + nd(to), { headers: ESPN_HDRS });
-  if (!r.ok) throw new Error("Backup schedule error " + r.status);
-  const j = await r.json();
-  return (j.events || []).map((e) => {
+  return (await espnEvents("baseball/mlb", from, to)).map((e) => {
     const c = e.competitions[0].competitors;
     const h = c.find((x) => x.homeAway === "home"), a = c.find((x) => x.homeAway === "away");
     const st = e.status.type.state;
@@ -132,10 +143,7 @@ async function scheduleNfl(from, to) {
   const k = "nfl|" + from + "|" + to;
   const hit = fresh(k, 15 * 60e3);
   if (hit) return hit;
-  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=1000&dates=" + nd(from) + "-" + nd(to), { headers: ESPN_HDRS });
-  if (!r.ok) throw new Error("Schedule source error " + r.status);
-  const j = await r.json();
-  const games = (j.events || []).filter((e) => !(e.season && e.season.type === 1)).map((e) => {
+  const games = (await espnEvents("football/nfl", from, to)).filter((e) => !(e.season && e.season.type === 1)).map((e) => {
     const c = e.competitions[0].competitors;
     const h = c.find((x) => x.homeAway === "home"), a = c.find((x) => x.homeAway === "away");
     const st = e.status.type.state;
@@ -299,4 +307,4 @@ module.exports = async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 };
-module.exports.helpers = { matches, titleDate, mlbNames, nbaNames, nflNames, isBlocked, dur, country };
+module.exports.helpers = { matches, titleDate, mlbNames, nbaNames, nflNames, isBlocked, dur, country, espnEvents };
