@@ -102,13 +102,12 @@ function sport5For(g) {
 
 // Links shown on a finished game's card. Edit this function to change them per country.
 function linksFor(g, cc, items) {
+  // Only links that go to this exact game; no generic league pages.
+  const out = [];
   const s5 = sport5For(g);
-  const out = [s5
-    ? { label: cc === "IL" ? "Sport5 recap" : "Sport5 recap (may only play in Israel)", url: s5, direct: true }
-    : { label: cc === "IL" ? "Sport5" : "Sport5 (may only play in Israel)", url: SPORT5 }];
+  if (s5) out.push({ label: cc === "IL" ? "Sport5 recap" : "Sport5 recap (may only play in Israel)", url: s5, direct: true });
   const hit = recapFor(g, items || []);
   if (hit) out.push({ label: "Maariv recap", url: hit.url, direct: true });
-  else out.push({ label: "Maariv", url: MAARIV[canon(g.home)] || MAARIV[canon(g.away)] || VOD_URL });
   return out;
 }
 
