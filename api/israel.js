@@ -95,13 +95,15 @@ module.exports = async (req, res) => {
   if (!(y >= 2020 && y <= 2035)) return res.status(400).json({ error: "Season must be a year such as 2026" });
   try {
     const all = await loadSeason(y);
-    const round = parseInt(req.query.round, 10) || latestRound(all);
+    const wantAll = req.query.round === "all";
+    const round = wantAll ? 0 : parseInt(req.query.round, 10) || latestRound(all);
     const team = req.query.team ? canon(req.query.team) : "";
     const cc = country(req);
-    const games = all.filter((g) => g.round === round && (!team || canon(g.home) === team || canon(g.away) === team))
+    const games = all.filter((g) => (wantAll || g.round === round) && (!team || canon(g.home) === team || canon(g.away) === team))
+      .sort((x, y) => (wantAll ? y.round - x.round : 0) || x.date.localeCompare(y.date))
       .map((g) => ({ ...g, links: g.state === "post" ? linksFor(g, cc) : [] }));
     res.setHeader("Cache-Control", "private, max-age=300");
-    res.status(200).json({ round, games, source: "ESPN", country: cc });
+    res.status(200).json({ round: wantAll ? "all" : round, games, source: "ESPN", country: cc });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

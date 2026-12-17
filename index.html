@@ -41,6 +41,7 @@ h3{margin:0 0 8px;font-size:16px}
 .vid{display:flex;gap:10px;margin-bottom:12px;cursor:pointer}.vid img{width:120px;height:68px;object-fit:cover;border-radius:8px}.vid.play{display:block}
 .game{padding:12px 0;border-bottom:1px solid var(--bd)}.game .vid{margin:8px 0 0}.warn{color:#d97706;font-weight:600;margin-top:6px}summary{cursor:pointer;margin-top:6px}
 .vid.dim{opacity:.6;cursor:default}
+.rh{margin:16px 0 0;font-size:15px;color:var(--mu)}
 .match{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
 .side{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;font-size:14px}
 .logo{width:44px;height:44px;object-fit:contain}
@@ -124,7 +125,7 @@ function draw(){
   const hs=st.tab==="home"||st.tab==="stand";$("#home").hidden=!hs;$("#other").hidden=hs;$("#dateBox").hidden=st.tab!=="home"||st.league==="Israel";$("#roundBox").hidden=st.tab!=="home"||st.league!=="Israel";$("#go").hidden=st.tab!=="home";if(st.tab!=="home")$("#res").hidden=true;
   if(st.tab!=="home"){$("#other h2").textContent=names[st.tab];$("#otherTxt").textContent=notes[st.tab];}
   $("#season").innerHTML=[["2026","2026-27"],["2025","2025-26"]].map(([v,t])=>`<option value="${v}"${v===st.season?" selected":""}>${t}</option>`).join("");
-  $("#round").innerHTML='<option value="">Latest round</option>'+Array.from({length:26},(_,i)=>i+1).map(k=>`<option value="${k}"${String(k)===st.round?" selected":""}>Round ${k}</option>`).join("");
+  $("#round").innerHTML='<option value="">Latest round</option><option value="all"'+(st.round==="all"?" selected":"")+'>All rounds</option>'+Array.from({length:26},(_,i)=>i+1).map(k=>`<option value="${k}"${String(k)===st.round?" selected":""}>Round ${k}</option>`).join("");
   $("#regionBox").hidden=st.tab!=="set";$("#region").value=st.region;
   $("#standBox").hidden=st.tab!=="stand";
   if(st.tab==="stand"){
@@ -164,12 +165,13 @@ async function searchIsrael(){
     const res=await fetch("/api/israel?"+q);const d=await res.json();
     if(!res.ok)throw new Error(d.error||"Request failed");
     const when=g=>new Date(g.date).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-    const rows=d.games.map(g=>{
+    const rows=d.games.map((g,i)=>{
+      const head=d.round==="all"&&(i===0||d.games[i-1].round!==g.round)?`<h3 class="rh">Round ${g.round}</h3>`:"";
       const mid=g.state==="post"?`${esc(g.hScore)} – ${esc(g.aScore)}`:g.state==="in"?"Live":"vs";
       const btns=g.links&&g.links.length?`<div class="btns">${g.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">▶ ${esc(l.label)} ↗</a>`).join("")}</div>`:"";
-      return `<div class="game"><div class="match"><div class="side">${logo(g.hLogo,g.home)}<span>${esc(g.home)}</span></div><div class="mid"><strong>${mid}</strong><span class="mu">${when(g)}</span></div><div class="side">${logo(g.aLogo,g.away)}<span>${esc(g.away)}</span></div></div>${btns}</div>`;
+      return head+`<div class="game"><div class="match"><div class="side">${logo(g.hLogo,g.home)}<span>${esc(g.home)}</span></div><div class="mid"><strong>${mid}</strong><span class="mu">${when(g)}</span></div><div class="side">${logo(g.aLogo,g.away)}<span>${esc(g.away)}</span></div></div>${btns}</div>`;
     }).join("");
-    r.innerHTML=`<strong>Season ${esc(st.season)}-${+st.season+1-2000} · Round ${d.round}</strong>`+(rows||`<p class="mu">No games found for this round and team.</p>`)+`<div class="mu" style="margin-top:8px">Rounds are estimated from the schedule order. Buttons open the source's video page.${d.country?" Region: "+esc(d.country)+".":""}</div>`;
+    r.innerHTML=`<strong>Season ${esc(st.season)}-${+st.season+1-2000} · ${d.round==="all"?"All rounds":"Round "+d.round}</strong>`+(rows||`<p class="mu">No games found for this round and team.</p>`)+`<div class="mu" style="margin-top:8px">Rounds are estimated from the schedule order. Buttons open the source's video page.${d.country?" Region: "+esc(d.country)+".":""}</div>`;
   }catch(e){r.textContent="Could not load games: "+e.message;}
 }
 async function search(){
