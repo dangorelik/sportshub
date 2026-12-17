@@ -117,6 +117,11 @@ function linksFor(g, cc, items) {
   const mv = listedLink(MAARIV_LINKS, g);
   const hit = mv ? { url: mv } : recapFor(g, items || []);
   if (hit) out.push({ label: "Maariv recap", url: hit.url, direct: true });
+  if (!out.length) { // default: a Google search for this game's recap
+    const nm = (t) => { const k = Object.keys(HEB).find((x) => sameTeam(t, x)); return k ? HEB[k][0] : t; };
+    const q = nm(g.home) + " " + nm(g.away) + " תקציר";
+    out.push({ label: "Search on Google", url: "https://www.google.com/search?q=" + encodeURIComponent(q), google: true });
+  }
   return out;
 }
 
