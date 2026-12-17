@@ -41,6 +41,13 @@ h3{margin:0 0 8px;font-size:16px}
 .vid{display:flex;gap:10px;margin-bottom:12px;cursor:pointer}.vid img{width:120px;height:68px;object-fit:cover;border-radius:8px}.vid.play{display:block}
 .game{padding:12px 0;border-bottom:1px solid var(--bd)}.game .vid{margin:8px 0 0}.warn{color:#d97706;font-weight:600;margin-top:6px}summary{cursor:pointer;margin-top:6px}
 .vid.dim{opacity:.6;cursor:default}
+.match{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.side{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;font-size:14px}
+.logo{width:44px;height:44px;object-fit:contain}
+.logo.ph{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--bd);font-weight:700}
+.mid{display:flex;flex-direction:column;align-items:center;font-size:18px;gap:2px}.mid .mu{font-size:12px}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.btns a{margin:0;padding:8px 14px;border:1px solid var(--ac);border-radius:999px}
 .game a{display:inline-block;margin-top:6px;font-weight:600;color:var(--ac)}
 [hidden]{display:none!important}
 </style>
@@ -149,7 +156,7 @@ const card=g=>{
   else body=`<div class="mu">${g.state==="live"?"In progress":g.state==="postponed"?"Postponed":"Upcoming"}</div>`;
   return `<div class="game"><strong>${esc(g.away)} at ${esc(g.home)}</strong><div class="mu">Game date ${fmt(parse(g.date))}${g.week?" · Week "+g.week:""}${fin?" · Final "+g.aScore+"–"+g.hScore:""}</div>${body}</div>`;
 };
-const SPORT5="https://vod.sport5.co.il/?Vc=147&Vi=572268";
+const logo=(u,n)=>u?`<img class="logo" src="${esc(u)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:`<span class="logo ph">${esc(n.slice(0,1))}</span>`;
 async function searchIsrael(){
   const r=$("#res");r.hidden=false;r.textContent="Loading…";
   try{
@@ -157,14 +164,19 @@ async function searchIsrael(){
     const res=await fetch("/api/israel?"+q);const d=await res.json();
     if(!res.ok)throw new Error(d.error||"Request failed");
     const when=g=>new Date(g.date).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-    const rows=d.games.map(g=>`<div class="game"><strong>${esc(g.home)} vs ${esc(g.away)}</strong><div class="mu">${when(g)}${g.state==="post"?" · Final "+g.hScore+"–"+g.aScore:g.state==="in"?" · In progress":" · Upcoming"}</div>${g.state==="post"?`<a href="${esc(d.recap.url)}" target="_blank" rel="noopener">▶ ${esc(d.recap.label)} ↗</a>`:""}</div>`).join("");
-    r.innerHTML=`<strong>Season ${esc(st.season)}-${+st.season+1-2000} · Round ${d.round}</strong>`+(rows||`<p class="mu">No games found for this round and team.</p>`)+`<div class="mu" style="margin-top:8px">Rounds are estimated from the schedule order. Recaps open on Sport5.${d.country?" Region: "+esc(d.country)+".":""}</div>`;
+    const rows=d.games.map(g=>{
+      const mid=g.state==="post"?`${esc(g.hScore)} – ${esc(g.aScore)}`:g.state==="in"?"Live":"vs";
+      const btns=g.links&&g.links.length?`<div class="btns">${g.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">▶ ${esc(l.label)} ↗</a>`).join("")}</div>`:"";
+      return `<div class="game"><div class="match"><div class="side">${logo(g.hLogo,g.home)}<span>${esc(g.home)}</span></div><div class="mid"><strong>${mid}</strong><span class="mu">${when(g)}</span></div><div class="side">${logo(g.aLogo,g.away)}<span>${esc(g.away)}</span></div></div>${btns}</div>`;
+    }).join("");
+    r.innerHTML=`<strong>Season ${esc(st.season)}-${+st.season+1-2000} · Round ${d.round}</strong>`+(rows||`<p class="mu">No games found for this round and team.</p>`)+`<div class="mu" style="margin-top:8px">Rounds are estimated from the schedule order. Buttons open the source's video page.${d.country?" Region: "+esc(d.country)+".":""}</div>`;
   }catch(e){r.textContent="Could not load games: "+e.message;}
 }
 async function search(){
   const r=$("#res");r.hidden=false;r.textContent="Loading…";
   if(st.league==="Israel")return searchIsrael();
-  if(!["NBA","MLB","NFL"].includes(st.league)){r.textContent=st.league+" is not connected yet. NBA, MLB and NFL come first.";return;}
+  if(st.league==="College"&&st.sport==="Baseball"){r.textContent="College baseball isn't connected yet.";return;}
+  if(!["NBA","MLB","NFL","College"].includes(st.league)){r.textContent=st.league+" is not connected yet.";return;}
   const wk=st.mode==="week";
   const q=new URLSearchParams({country:st.region,league:st.league,team:st.team==="All Teams"?"":st.team,from:st.mode==="all"?"2000-01-01":wk?iso(ago(7)):st.date,to:wk||st.mode==="all"?iso(ago(1)):st.date});
   try{

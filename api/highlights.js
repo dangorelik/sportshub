@@ -159,6 +159,40 @@ async function scheduleNfl(from, to) {
   return save(k, { games, source: "ESPN" });
 }
 
+/* ---------- College football (Wisconsin): ESPN team schedule ---------- */
+const WISC_ID = "275";
+const locs = {};
+const seasonOf = (d) => +d.slice(0, 4) - (+d.slice(5, 7) < 7 ? 1 : 0);
+async function scheduleWisc(from, to) {
+  const k = "wisc|" + from + "|" + to;
+  const hit = fresh(k, 15 * 60e3);
+  if (hit) return hit;
+  const games = [], seen = new Set();
+  const y0 = seasonOf(from), y1 = Math.min(seasonOf(to), y0 + 2);
+  for (let y = y0; y <= y1; y++) for (const type of [2, 3]) {
+    const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/" + WISC_ID + "/schedule?season=" + y + "&seasontype=" + type, { headers: ESPN_HDRS });
+    if (!r.ok) { if (type === 3) continue; throw new Error("Schedule source error " + r.status + " (Wisconsin " + y + ")"); }
+    const j = await r.json();
+    for (const e of j.events || []) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      const comp = (e.competitions || [])[0];
+      if (!comp) continue;
+      const h = comp.competitors.find((x) => x.homeAway === "home"), a = comp.competitors.find((x) => x.homeAway === "away");
+      const sc = (x) => (x.score && typeof x.score === "object" ? x.score.displayValue : x.score);
+      const stt = ((comp.status || e.status || {}).type) || {};
+      for (const c of [h, a]) locs[c.team.displayName] = c.team.location || c.team.displayName;
+      games.push({
+        id: e.id,
+        date: new Date(e.date).toLocaleDateString("en-CA", { timeZone: "America/Chicago" }),
+        status: /postponed|cancel/i.test(stt.name || "") ? 4 : stt.state === "post" ? 3 : stt.state === "in" ? 2 : 1,
+        home: h.team.displayName, away: a.team.displayName, hScore: sc(h), aScore: sc(a), num: 1, dh: false,
+      });
+    }
+  }
+  return save(k, { games, source: "ESPN" });
+}
+
 /* ---------- Team names as they appear in video titles ---------- */
 const nbaNames = (t) => [t.toLowerCase(), t.toLowerCase().split(" ").pop()];
 const MLB_CITIES = ["Arizona","Atlanta","Baltimore","Boston","Chicago","Cincinnati","Cleveland","Colorado","Detroit","Houston","Kansas City","Los Angeles","Miami","Milwaukee","Minnesota","New York","Oakland","Philadelphia","Pittsburgh","San Diego","San Francisco","Seattle","St. Louis","Tampa Bay","Texas","Toronto","Washington"];
@@ -177,10 +211,18 @@ function nflNames(full) {
   return [nick.toLowerCase()];
 }
 
+// The channel is Wisconsin's own, so its titles may not say "Wisconsin": only the opponent is required.
+function collegeNames(full) {
+  if (full === "Wisconsin Badgers") return [];
+  const loc = locs[full] || full.split(" ").slice(0, -1).join(" ") || full;
+  return [loc.toLowerCase()];
+}
+
 const LEAGUES = {
   NBA: { handle: "NBA", pages: 10, schedule: scheduleNba, names: nbaNames },
   MLB: { handle: "MLB", pages: 20, clamp: 30, schedule: scheduleMlb, names: mlbNames },
   NFL: { handle: "NFL", pages: 20, clamp: 56, schedule: scheduleNfl, names: nflNames },
+  College: { handle: "WisconsinBadgers", pages: 20, clamp: 120, schedule: scheduleWisc, names: collegeNames, exclude: /basketball|hockey|volleyball|soccer|softball|baseball|wrestling|swimming|track|golf|tennis|rowing|cross country|lacrosse|gymnastics|fencing/ },
 };
 
 /* ---------- Official channel uploads, newest first, reaching back to `from` ---------- */
@@ -246,13 +288,14 @@ function titleDate(title) {
 }
 
 const wordRe = (a) => new RegExp("(^|[^a-z0-9])" + a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z0-9]|$)");
-const hasTeam = (names, t) => names.some((a) => wordRe(a).test(t));
+const hasTeam = (names, t) => names.length === 0 || names.some((a) => wordRe(a).test(t));
 
 // A video belongs to a game when it is a highlights video, names both teams,
 // and its date (in the title, else the upload date) fits the game date.
-function matches(v, g, names) {
+function matches(v, g, names, exclude) {
   const t = v.title.toLowerCase().replace(/[‘’]/g, "'");
   if (!/highlights|recap/.test(t)) return false;
+  if (exclude && exclude.test(t)) return false;
   if (!hasTeam(names(g.home), t) || !hasTeam(names(g.away), t)) return false;
   const td = titleDate(v.title);
   const up = v.published.slice(0, 10);
@@ -268,10 +311,11 @@ module.exports = async (req, res) => {
   const { league, team = "" } = req.query;
   let { from, to } = req.query;
   const L = LEAGUES[league];
-  if (!L) return res.status(400).json({ error: "Only NBA, MLB and NFL are connected so far" });
+  if (!L) return res.status(400).json({ error: "Only NBA, MLB, NFL and College are connected so far" });
   const ok = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
   if (!ok(from) || !ok(to)) return res.status(400).json({ error: "Dates must look like 2026-11-17" });
   if (!process.env.YOUTUBE_API_KEY) return res.status(500).json({ error: "API key is not set" });
+  if (league === "College" && team && team !== "Wisconsin Badgers") return res.status(400).json({ error: "Only Wisconsin Badgers is connected for College so far" });
   try {
     let note = "";
     if (L.clamp) {
@@ -284,7 +328,7 @@ module.exports = async (req, res) => {
       .filter((g) => g.date >= from && g.date <= to && (!team || team.endsWith(g.home) || team.endsWith(g.away)))
       .sort((a, b) => b.date.localeCompare(a.date) || String(a.id).localeCompare(String(b.id)))
       .map((g) => {
-        const videos = vids.filter((v) => matches(v, g, L.names))
+        const videos = vids.filter((v) => matches(v, g, L.names, L.exclude))
           .sort((a, b) => (/full game|game highlights/i.test(b.title) ? 1 : 0) - (/full game|game highlights/i.test(a.title) ? 1 : 0));
         let state = "upcoming";
         if (g.status === 2) state = "live";
@@ -307,4 +351,4 @@ module.exports = async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 };
-module.exports.helpers = { matches, titleDate, mlbNames, nbaNames, nflNames, isBlocked, dur, country, espnEvents };
+module.exports.helpers = { matches, titleDate, mlbNames, nbaNames, nflNames, isBlocked, dur, country, espnEvents, scheduleWisc, collegeNames };

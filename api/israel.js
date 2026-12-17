@@ -11,10 +11,17 @@ const country = (req) => {
   const q = String(req.query.country || "").toUpperCase();
   return /^[A-Z]{2}$/.test(q) ? q : String(req.headers["x-vercel-ip-country"] || "").toUpperCase();
 };
-// Different visitors get different recap links. Edit this one function to change them.
-const recapLink = (cc) => cc === "IL"
-  ? { label: "Watch recap on Sport5", url: SPORT5 }
-  : { label: "Sport5 recaps (may only play in Israel)", url: SPORT5 };
+// Maariv (Sport1) team video pages, keyed by canon(team name). Add one line per club.
+const MAARIV = {
+  maccabihaifa: "https://sport1.maariv.co.il/soccer/teams/40674/video",
+};
+// Links shown on a finished game's card. Edit this function to change them per country.
+function linksFor(g, cc) {
+  const out = [{ label: cc === "IL" ? "Sport5" : "Sport5 (may only play in Israel)", url: SPORT5 }];
+  const m = MAARIV[canon(g.home)] || MAARIV[canon(g.away)];
+  if (m) out.push({ label: "Maariv", url: m });
+  return out;
+}
 const canon = (s) => {
   const t = String(s).toLowerCase().replace(/[^a-z]/g, "");
   return t.includes("kiryatshmona") ? "kiryatshmona" : t;
@@ -40,7 +47,7 @@ async function loadSeason(y) {
   const games = (j.events || []).map((e) => {
     const c = e.competitions[0].competitors;
     const h = c.find((x) => x.homeAway === "home"), a = c.find((x) => x.homeAway === "away");
-    return { id: e.id, date: e.date, state: e.status.type.state, home: h.team.displayName, away: a.team.displayName, hScore: h.score, aScore: a.score };
+    return { id: e.id, date: e.date, state: e.status.type.state, home: h.team.displayName, away: a.team.displayName, hScore: h.score, aScore: a.score, hLogo: h.team.logo || "", aLogo: a.team.logo || "" };
   }).sort((x, y2) => x.date.localeCompare(y2.date));
   return save(k, assignRounds(games));
 }
@@ -60,12 +67,13 @@ module.exports = async (req, res) => {
     const all = await loadSeason(y);
     const round = parseInt(req.query.round, 10) || latestRound(all);
     const team = req.query.team ? canon(req.query.team) : "";
-    const games = all.filter((g) => g.round === round && (!team || canon(g.home) === team || canon(g.away) === team));
     const cc = country(req);
+    const games = all.filter((g) => g.round === round && (!team || canon(g.home) === team || canon(g.away) === team))
+      .map((g) => ({ ...g, links: g.state === "post" ? linksFor(g, cc) : [] }));
     res.setHeader("Cache-Control", "private, max-age=300");
-    res.status(200).json({ round, games, source: "ESPN", country: cc, recap: recapLink(cc) });
+    res.status(200).json({ round, games, source: "ESPN", country: cc });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 };
-module.exports.helpers = { canon, assignRounds, recapLink };
+module.exports.helpers = { canon, assignRounds, linksFor };
