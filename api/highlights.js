@@ -31,8 +31,8 @@ async function espnGet(path, dates, limit) {
 }
 async function espnEvents(path, from, to) {
   if (from === to) return espnGet(path, nd(from));
-  try { return await espnGet(path, nd(from) + "-" + nd(to), 1000); }
-  catch (e) {
+  for (const lim of [1000, 0]) { try { return await espnGet(path, nd(from) + "-" + nd(to), lim); } catch (e) { /* try the next form */ } }
+  {
     const days = [];
     for (let d = from; d <= to && days.length < 45; d = addDays(d, 1)) days.push(d);
     const parts = await Promise.all(days.map((d) => espnGet(path, nd(d))));

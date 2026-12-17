@@ -37,14 +37,44 @@ function assignRounds(games) {
   return games;
 }
 
+const addDays = (d, k) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
+const BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer/isr.1/scoreboard";
+
+async function espnGet(dates, limit) {
+  const r = await fetch(BASE + "?" + (limit ? "limit=" + limit + "&" : "") + "dates=" + dates, { headers: ESPN_HDRS });
+  if (!r.ok) throw new Error("Schedule source error " + r.status + " (dates " + dates + ")");
+  return ((await r.json()).events) || [];
+}
+
+// One piece of the season: try a date range, then day by day (limited, so we never flood the source).
+async function piece(from, to, budget) {
+  let firstErr;
+  for (const lim of [0, 500]) {
+    try { return await espnGet(n(from) + "-" + n(to), lim); } catch (e) { firstErr = firstErr || e; }
+  }
+  const days = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
+  if (budget.left < days.length) throw firstErr;
+  budget.left -= days.length;
+  const parts = await Promise.allSettled(days.map((d) => espnGet(n(d))));
+  if (parts.every((p) => p.status === "rejected")) throw firstErr;
+  return parts.flatMap((p) => (p.status === "fulfilled" ? p.value : []));
+}
+
 async function loadSeason(y) {
   const k = "s" + y;
   const hit = fresh(k, 15 * 60e3);
   if (hit) return hit;
-  const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/isr.1/scoreboard?limit=1000&dates=" + n(y + "-07-15") + "-" + n(y + 1 + "-06-30"), { headers: ESPN_HDRS });
-  if (!r.ok) throw new Error("Schedule source error " + r.status);
-  const j = await r.json();
-  const games = (j.events || []).map((e) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const start = y + "-07-15";
+  let end = y + 1 + "-06-30";
+  if (addDays(today, 45) < end) end = addDays(today, 45); // no need to look far into the future
+  const budget = { left: 93 };
+  const jobs = [];
+  for (let f = start; f <= end; f = addDays(f, 31)) { const t = addDays(f, 30); jobs.push(piece(f, t > end ? end : t, budget)); }
+  const events = (await Promise.all(jobs)).flat();
+  const seen = new Set();
+  const games = events.filter((e) => !seen.has(e.id) && seen.add(e.id)).map((e) => {
     const c = e.competitions[0].competitors;
     const h = c.find((x) => x.homeAway === "home"), a = c.find((x) => x.homeAway === "away");
     return { id: e.id, date: e.date, state: e.status.type.state, home: h.team.displayName, away: a.team.displayName, hScore: h.score, aScore: a.score, hLogo: h.team.logo || "", aLogo: a.team.logo || "" };
