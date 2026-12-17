@@ -153,8 +153,7 @@ const card=g=>{
   const fin=g.state==="ok"||g.state==="missing"||g.state==="unchecked";
   let body="";
   if(g.state==="ok")body=row(g.videos[0])+(more.length?`<details><summary class="mu">${more.length} more video${more.length>1?"s":""} for this game</summary>${more.map(row).join("")}</details>`:"");
-  else if(g.state==="missing")body=`<div class="warn">⚠️ Highlights missing for this game</div>`;
-  else if(g.state==="unchecked")body=`<div class="mu">Not checked: older than the videos loaded so far.</div>`;
+  else if(g.state==="missing"||g.state==="unchecked"){const q=encodeURIComponent(`${g.away} vs ${g.home} ${st.league==="College"?"football ":""}highlights ${g.date}`);const gl=`<div class="btns"><a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">🔎 Search on Google ↗</a></div>`;body=(g.state==="missing"?`<div class="warn">⚠️ Highlights missing for this game</div>`:`<div class="mu">Not checked: older than the videos loaded so far.</div>`)+gl;}
   else body=`<div class="mu">${g.state==="live"?"In progress":g.state==="postponed"?"Postponed":"Upcoming"}</div>`;
   return `<div class="game"><strong>${esc(g.away)} at ${esc(g.home)}</strong><div class="mu">Game date ${fmt(parse(g.date))}${g.week?" · Week "+g.week:""}${fin?(st.showScores?" · Final "+g.aScore+"–"+g.hScore:" · Final"):""}</div>${body}</div>`;
 };
