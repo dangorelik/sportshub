@@ -220,7 +220,7 @@ function collegeNames(full) {
 }
 
 const LEAGUES = {
-  NBA: { handle: "NBA", pages: 10, schedule: scheduleNba, names: nbaNames },
+  NBA: { extraHandles: ["motionstation4342"], handle: "NBA", pages: 10, schedule: scheduleNba, names: nbaNames },
   MLB: { handle: "MLB", extraPlaylists: ["PLL-lmlkrmJakIJrecH1tPCFgbLBGVpMrT"], pages: 20, clamp: 30, schedule: scheduleMlb, names: mlbNames },
   NFL: { handle: "NFL", pages: 20, clamp: 56, schedule: scheduleNfl, names: nflNames },
   College: { handle: "WisconsinBadgers", pages: 20, clamp: 120, schedule: scheduleWisc, names: collegeNames, exclude: /basketball|hockey|volleyball|soccer|softball|baseball|wrestling|swimming|track|golf|tennis|rowing|cross country|lacrosse|gymnastics|fencing/ },
@@ -345,6 +345,9 @@ module.exports = async (req, res) => {
     }
     const [sch, base] = await Promise.all([L.schedule(from, to), uploads(L.handle, L.pages, from)]);
     const vids = base.slice();
+    for (const h of L.extraHandles || []) {
+      try { const more = await uploads(h, 10, from); const seen = new Set(vids.map((v) => v.id)); for (const v of more) if (!seen.has(v.id)) vids.push(v); } catch (e) { /* optional source: ignore failures */ }
+    }
     for (const pid of L.extraPlaylists || []) {
       try { const more = await playlistVideos(pid, 4); const seen = new Set(vids.map((v) => v.id)); for (const v of more) if (!seen.has(v.id)) vids.push(v); } catch (e) { /* optional source: ignore failures */ }
     }
