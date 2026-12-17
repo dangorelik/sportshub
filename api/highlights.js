@@ -346,7 +346,7 @@ module.exports = async (req, res) => {
     const [sch, base] = await Promise.all([L.schedule(from, to), uploads(L.handle, L.pages, from)]);
     const vids = base.slice();
     for (const h of L.extraHandles || []) {
-      try { const more = await uploads(h, 10, from); const seen = new Set(vids.map((v) => v.id)); for (const v of more) if (!seen.has(v.id)) vids.push(v); } catch (e) { /* optional source: ignore failures */ }
+      try { const more = await uploads(h, 10, from); const seen = new Set(vids.map((v) => v.id)); for (const v of more) if (!seen.has(v.id)) vids.push({ ...v, pref: true }); } catch (e) { /* optional source: ignore failures */ }
     }
     for (const pid of L.extraPlaylists || []) {
       try { const more = await playlistVideos(pid, 4); const seen = new Set(vids.map((v) => v.id)); for (const v of more) if (!seen.has(v.id)) vids.push(v); } catch (e) { /* optional source: ignore failures */ }
@@ -357,7 +357,7 @@ module.exports = async (req, res) => {
       .sort((a, b) => b.date.localeCompare(a.date) || String(a.id).localeCompare(String(b.id)))
       .map((g) => {
         const videos = vids.filter((v) => matches(v, g, L.names, L.exclude))
-          .sort((a, b) => (/full game|game highlights/i.test(b.title) ? 1 : 0) - (/full game|game highlights/i.test(a.title) ? 1 : 0));
+          .sort((a, b) => (b.pref ? 1 : 0) - (a.pref ? 1 : 0) || (/full game|game highlights/i.test(b.title) ? 1 : 0) - (/full game|game highlights/i.test(a.title) ? 1 : 0));
         let state = "upcoming";
         if (g.status === 2) state = "live";
         if (g.status === 4) state = "postponed";
@@ -371,6 +371,7 @@ module.exports = async (req, res) => {
         const i = info[v.id];
         if (i) { v.blocked = isBlocked(i.rr, cc); v.embeddable = i.embeddable !== false; v.duration = i.duration; }
       }
+      for (const g of out) g.videos.sort((a, b) => (a.blocked ? 1 : 0) - (b.blocked ? 1 : 0)); // playable ones first, order otherwise kept
     } catch (e) { /* availability unknown: show the videos without extra checks */ }
     // Private cache only: the answer depends on the visitor's country.
     res.setHeader("Cache-Control", "private, max-age=300");
