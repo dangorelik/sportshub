@@ -69,23 +69,24 @@ function recapFor(g, items) {
   const A = hebVariants(g.home), B = hebVariants(g.away);
   if (!A || !B) return null;
   const recent = Date.now() - Date.parse(g.date) < 10 * 864e5;
+  let plain = null;
   for (const r of items) {
     if (!A.some((v) => r.norm.includes(v)) || !B.some((v) => r.norm.includes(v))) continue;
     if (r.score) {
       const [x, y] = r.score;
-      if (!((x == g.hScore && y == g.aScore) || (x == g.aScore && y == g.hScore))) continue;
-    } else if (!recent) continue;
-    return r;
+      if ((x == g.hScore && y == g.aScore) || (x == g.aScore && y == g.hScore)) return r; // result in the title: always preferred
+    } else if (recent && !plain) plain = r;
   }
-  return null;
+  return plain;
 }
 
 // Exact Sport5 pages, kept in data/sport5-links.json (one line per game: both clubs, the score, the link).
 // Sport5 blocks automatic reading, so this list is filled in by hand.
-let SPORT5_LINKS = [];
+let SPORT5_LINKS = [], MAARIV_LINKS = [];
 try { SPORT5_LINKS = require("../data/sport5-links.json"); } catch (e) { /* optional file */ }
-function sport5For(g) {
-  for (const e of SPORT5_LINKS) {
+try { MAARIV_LINKS = require("../data/maariv-links.json"); } catch (e) { /* optional file */ }
+function listedLink(list, g) {
+  for (const e of list) {
     if (!e || !e.url || !Array.isArray(e.teams) || e.teams.length !== 2) continue;
     const fwd = sameTeam(g.home, e.teams[0]) && sameTeam(g.away, e.teams[1]);
     const rev = sameTeam(g.home, e.teams[1]) && sameTeam(g.away, e.teams[0]);
@@ -94,11 +95,12 @@ function sport5For(g) {
       const [x, y] = String(e.score).split(/[-–:]/).map((t) => t.trim());
       if (!((x == g.hScore && y == g.aScore) || (x == g.aScore && y == g.hScore))) continue;
     }
-    if (e.date && Math.abs(Date.parse(e.date + "T12:00:00Z") - Date.parse(g.date)) > 36 * 3600e3) continue;
+    if (e.date && Math.abs(Date.parse(e.date + "T12:00:00Z") - Date.parse(g.date)) > 60 * 3600e3) continue;
     return e.url;
   }
   return null;
 }
+const sport5For = (g) => listedLink(SPORT5_LINKS, g);
 
 // Links shown on a finished game's card. Edit this function to change them per country.
 function linksFor(g, cc, items) {
@@ -106,7 +108,8 @@ function linksFor(g, cc, items) {
   const out = [];
   const s5 = sport5For(g);
   if (s5) out.push({ label: cc === "IL" ? "Sport5 recap" : "Sport5 recap (may only play in Israel)", url: s5, direct: true });
-  const hit = recapFor(g, items || []);
+  const mv = listedLink(MAARIV_LINKS, g);
+  const hit = mv ? { url: mv } : recapFor(g, items || []);
   if (hit) out.push({ label: "Maariv recap", url: hit.url, direct: true });
   return out;
 }
