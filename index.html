@@ -3,94 +3,62 @@
 <head>
 <meta charset="utf-8">
 <title>Sports Highlights Hub</title>
-<meta name="claude:search" content="Mobile-first sports highlights finder, Stage 1 interface. Pick MLB, NFL, NBA, College (football or baseball) or the Israeli Premier League, choose a team or all teams, pick yesterday, the last 7 days or all dates, then press Search. A Standings tab shows league tables plus a team's upcoming and completed games. Looks like a simple phone app with bottom navigation.">
+<meta name="claude:search" content="Mobile-first sports highlights finder. Pick MLB, NFL, NBA, College (football or baseball) or the Israeli Premier League, choose a team or all teams, pick a date or round, then press Search. A Standings tab shows league tables plus a team's upcoming and completed games. Dark phone-style app with bottom navigation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@500;600;700&display=swap">
 <style>
-:root{--bg:#f4f6fa;--card:#fff;--tx:#14181f;--mu:#5b6575;--ac:#1d4ed8;--acx:#fff;--bd:#dde2ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#171c24;--tx:#eef1f6;--mu:#98a2b3;--ac:#6ea0ff;--acx:#0b1220;--bd:#2a313c}}
-:root[data-theme="dark"]{--bg:#0e1116;--card:#171c24;--tx:#eef1f6;--mu:#98a2b3;--ac:#6ea0ff;--acx:#0b1220;--bd:#2a313c}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.app{max-width:560px;margin:0 auto;padding:16px 16px 96px}
-h1{font-size:22px;margin:4px 0 2px}
-.sub{color:var(--mu);font-size:14px;margin:0 0 16px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
-label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:0 0 6px}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.tab,.chip{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:10px 16px;font-size:15px;cursor:pointer}
-.tab{flex:1;font-weight:700}
-.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
-select,input[type=date]{width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
-.gap{margin-top:14px}
-#go{width:100%;padding:14px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:var(--ac);color:var(--acx);cursor:pointer}
-.res{border-left:4px solid var(--ac)}
-.res p{margin:4px 0}.mu{color:var(--mu);font-size:14px}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;border:0;background:none;color:var(--mu);padding:10px 0 8px;font-size:12px;cursor:pointer}
-nav button b{display:block;font-size:20px;font-weight:400}
-nav .on{background:none;color:var(--ac);font-weight:700}
-.tbl{max-height:340px;overflow:auto;border:1px solid var(--bd);border-radius:10px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--bd)}
-th:first-child,td:first-child{text-align:left}
-th{position:sticky;top:0;background:var(--card);color:var(--mu);font-size:12px}
-tr.sel td{background:color-mix(in srgb,var(--ac) 14%,transparent);font-weight:700}
-.sw{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--tx);margin:0}
-.sw input{width:20px;height:20px}
-h3{margin:0 0 8px;font-size:16px}
-.vid{display:flex;gap:10px;margin-bottom:12px;cursor:pointer}.vid img{width:120px;height:68px;object-fit:cover;border-radius:8px}.vid.play{display:block}
-.game{padding:12px 0;border-bottom:1px solid var(--bd)}.game .vid{margin:8px 0 0}.warn{color:#d97706;font-weight:600;margin-top:6px}summary{cursor:pointer;margin-top:6px}
-.vid.dim{opacity:.6;cursor:default}
-.rh{margin:16px 0 0;font-size:15px;color:var(--mu)}
-.match{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
-.side{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;font-size:14px}
-.logo{width:44px;height:44px;object-fit:contain}
-.logo.ph{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--bd);font-weight:700}
-.mid{display:flex;flex-direction:column;align-items:center;font-size:18px;gap:2px}.mid .mu{font-size:12px}
-.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
-.btns a{margin:0;padding:8px 14px;border:1px solid var(--ac);border-radius:999px}
-.game a{display:inline-block;margin-top:6px;font-weight:600;color:var(--ac)}
+/* Minimal base so the page stays readable even if the styling library is slow to load */
+body{margin:0;background:#0B1020;color:#F1F5F9;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 [hidden]{display:none!important}
+button{font-family:inherit;cursor:pointer}
 </style>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+window.tailwind=window.tailwind||{};tailwind.config={theme:{extend:{colors:{base:"#0B1020",card:"#151C33",line:"#26304D",ink:"#F1F5F9",mu:"#A3AEC2",ac:"#C6F432"},fontFamily:{head:["Space Grotesk","sans-serif"],sans:["Inter","system-ui","sans-serif"]}}}};
+</script>
 </head>
-<body>
-<div class="app">
-  <h1>Sports Highlights Hub</h1>
-  <p class="sub">Official game highlights, in one place.</p>
+<body class="bg-base text-ink font-sans antialiased">
+<div class="mx-auto flex max-w-[560px] flex-col gap-4 px-5 pt-[calc(24px+env(safe-area-inset-top))] pb-[calc(96px+env(safe-area-inset-bottom))]">
+  <header class="flex items-center justify-between">
+    <h1 class="m-0 font-head text-[26px] font-bold tracking-tight">Highlights<span class="text-ac">.</span></h1>
+    <label id="scoresBox" class="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-mu"><input type="checkbox" id="scores" class="h-5 w-5 accent-[#C6F432]">Scores</label>
+  </header>
 
-  <section id="home">
-    <div class="card">
-      <label>League</label>
-      <div class="row" id="leagues"></div>
-      <div class="row gap" id="sub" hidden></div>
+  <section id="home" class="flex flex-col gap-4">
+    <div id="leagues" class="flex gap-5 overflow-x-auto border-b border-line"></div>
+    <div id="sub" class="flex gap-2" hidden></div>
+    <select id="team" aria-label="Team" class="h-12 w-full rounded-xl border border-line bg-card px-3.5 text-base font-semibold text-ink"></select>
+    <div id="dateBox"><div id="quick" class="flex flex-wrap gap-2"></div></div>
+    <div id="roundBox" class="flex flex-col gap-3" hidden>
+      <div class="flex items-center justify-between gap-3">
+        <span class="font-head text-lg font-bold">Season</span>
+        <select id="season" aria-label="Season" class="h-11 rounded-xl border border-line bg-card px-3.5 text-[15px] font-semibold text-ink"></select>
+      </div>
+      <div id="rounds" class="flex gap-2 overflow-x-auto pb-1"></div>
     </div>
-    <div class="card">
-      <label for="team">Team</label>
-      <select id="team"></select>
-      <div id="dateBox"><label class="gap">Date</label>
-      
-      <div class="row gap" id="quick"></div></div>
-      <div id="roundBox" hidden><label class="gap">Season</label><select id="season"></select><label class="gap">Round</label><select id="round"></select></div>
-    </div>
-    <div class="card" id="scoresBox"><label class="sw"><input type="checkbox" id="scores">Show results (scores)</label></div>
-    <button id="go">Search</button>
-    <div class="card res gap" id="res" hidden></div>
-    <div id="standBox" hidden></div>
+    <button id="go" class="h-[52px] w-full rounded-xl bg-ac text-[17px] font-bold text-base">Search</button>
+    <div id="res" class="flex flex-col gap-3" hidden></div>
+    <div id="standBox" class="flex flex-col gap-4" hidden></div>
   </section>
 
-  <section id="other" class="card" hidden>
-    <h2 style="margin:0 0 6px"></h2>
-    <p class="mu" id="otherTxt"></p>
-    <div id="regionBox" hidden><label for="region">Region (changes which videos and links you see)</label><select id="region"><option value="">Auto-detect</option><option value="IL">Israel</option><option value="US">United States</option></select></div>
+  <section id="other" class="rounded-2xl border border-line bg-card p-4" hidden>
+    <h2 class="m-0 mb-1.5 font-head text-lg font-bold"></h2>
+    <p class="m-0 text-sm text-mu" id="otherTxt"></p>
+    <div id="regionBox" hidden>
+      <label for="region" class="mb-1.5 mt-3 block text-[13px] font-semibold text-mu">Region (changes which videos and links you see)</label>
+      <select id="region" class="h-12 w-full rounded-xl border border-line bg-base px-3.5 text-base text-ink"><option value="">Auto-detect</option><option value="IL">Israel</option><option value="US">United States</option></select>
+    </div>
   </section>
 </div>
 
-<nav>
-  <button data-t="home"><b>🏠</b>Home</button>
-  <button data-t="stand"><b>📊</b>Standings</button>
-  <button data-t="search"><b>🔍</b>Search</button>
-  <button data-t="fav"><b>⭐</b>Favorites</button>
-  <button data-t="set"><b>⚙️</b>Settings</button>
+<nav class="fixed inset-x-0 bottom-0 flex border-t border-line bg-[#0E1530] pb-[env(safe-area-inset-bottom)]">
+  <button data-t="home" class="flex h-[68px] flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-t="stand" class="flex h-[68px] flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M9 5v14"/></svg>Standings</button>
+  <button data-t="search" class="flex h-[68px] flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg>Search</button>
+  <button data-t="fav" class="flex h-[68px] flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>Favorites</button>
+  <button data-t="set" class="flex h-[68px] flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</button>
 </nav>
 
 <script>
@@ -109,67 +77,80 @@ const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d;};
 const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c);};
 const fmt=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
 const names={search:"Search",fav:"Favorites",set:"Settings"};
-const notes={search:"Your results will appear here once video search is connected (Stages 2 and 3).",fav:"Saved videos will appear here (Stage 4).",set:"Preferences will live here (Stage 4)."};
+const notes={search:"Your results will appear here once video search is connected.",fav:"Saved videos will appear here (Stage 4).",set:"More preferences will live here (Stage 4)."};
 let st={league:"NBA",sport:"Football",conf:"",past:false,showScores:(()=>{try{return localStorage.getItem("showScores")==="1"}catch(e){return false}})(),last:null,season:"2026",round:"",region:(()=>{try{return localStorage.getItem("region")||""}catch(e){return ""}})(),team:"All Teams",mode:"day",date:iso(ago(1)),tab:"home"};
 
+/* ---- shared look (Tailwind classes) ---- */
+const PLAY='<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
+const CARD="rounded-2xl border border-line bg-card p-4";
+const chip=on=>"h-11 shrink-0 rounded-full border px-4 text-[15px] font-semibold "+(on?"border-ac bg-ac text-base":"border-line bg-card text-ink");
+const tabCls=on=>"shrink-0 border-b-[3px] pb-2.5 font-head text-[17px] font-bold uppercase tracking-wide "+(on?"border-ac text-ink":"border-transparent text-mu");
+const roundCls=on=>"flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border font-head font-bold leading-none "+(on?"border-ac bg-ac text-base":"border-line bg-card text-ink");
+const pill=direct=>"inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[13px] font-bold "+(direct?"bg-ac text-base":"border border-ac text-ac");
+
 function draw(){
-  $("#leagues").innerHTML=Object.keys(L).map(k=>`<button class="tab${k===st.league?" on":""}" data-l="${k}">${k}</button>`).join("");
+  $("#leagues").innerHTML=Object.keys(L).map(k=>`<button class="${tabCls(k===st.league)}" data-l="${k}">${k}</button>`).join("");
   const opts=st.league==="College"?["Football","Baseball"]:st.league==="NBA"?["West","East"]:[];
   const cur=st.league==="College"?st.sport:st.conf;
   const teams=st.league==="NBA"&&st.conf?L.NBA.filter(t=>EAST.has(t)===(st.conf==="East")):L[st.league];
   $("#sub").hidden=!opts.length;
-  $("#sub").innerHTML=opts.map(s=>`<button class="chip${s===cur?" on":""}" data-s="${s}">${s}</button>`).join("");
+  $("#sub").innerHTML=opts.map(s=>`<button class="${chip(s===cur)}" data-s="${s}">${s}</button>`).join("");
   $("#team").innerHTML=["All Teams",...teams].map(t=>`<option${t===st.team?" selected":""}>${t}</option>`).join("");
   const q=[["Yesterday","day",iso(ago(1))],["2 Days Ago","day",iso(ago(2))],["Last 7 Days","week",""],["All Dates","all",""]];
-  $("#quick").innerHTML=q.map(([t,m,d])=>`<button class="chip${st.mode===m&&(m!=="day"||st.date===d)?" on":""}" data-m="${m}" data-d="${d}">${t}</button>`).join("");
-  
+  $("#quick").innerHTML=q.map(([t,m,d])=>`<button class="${chip(st.mode===m&&(m!=="day"||st.date===d))}" data-m="${m}" data-d="${d}">${t}</button>`).join("");
+
   const hs=st.tab==="home"||st.tab==="stand";$("#home").hidden=!hs;$("#other").hidden=hs;$("#dateBox").hidden=st.tab!=="home"||st.league==="Israel";$("#roundBox").hidden=st.tab!=="home"||st.league!=="Israel";$("#go").hidden=st.tab!=="home";$("#scoresBox").hidden=st.tab!=="home";$("#scores").checked=st.showScores;if(st.tab!=="home")$("#res").hidden=true;
   if(st.tab!=="home"){$("#other h2").textContent=names[st.tab];$("#otherTxt").textContent=notes[st.tab];}
   $("#season").innerHTML=[["2026","2026-27"],["2025","2025-26"]].map(([v,t])=>`<option value="${v}"${v===st.season?" selected":""}>${t}</option>`).join("");
-  $("#round").innerHTML='<option value="">Latest round</option><option value="all"'+(st.round==="all"?" selected":"")+'>All rounds</option>'+Array.from({length:26},(_,i)=>i+1).map(k=>`<option value="${k}"${String(k)===st.round?" selected":""}>Round ${k}</option>`).join("");
+  $("#rounds").innerHTML=`<button class="${roundCls(st.round==="")} text-[11px]" data-r="">Latest</button><button class="${roundCls(st.round==="all")} text-[11px]" data-r="all">All</button>`+Array.from({length:26},(_,i)=>i+1).map(k=>`<button class="${roundCls(String(k)===st.round)} text-xs" data-r="${k}">R<span class="text-xl">${k}</span></button>`).join("");
   $("#regionBox").hidden=st.tab!=="set";$("#region").value=st.region;
   $("#standBox").hidden=st.tab!=="stand";
   if(st.tab==="stand"){
     const cols={MLB:["W","L","PCT","GB"],NBA:["W","L","PCT","GB"],NFL:["W","L","T","PCT"],College:["W","L","PCT"],Israel:["W","D","L","PTS"]}[st.league];
-    const rows=teams.map(t=>`<tr${t===st.team?' class="sel"':""}><td>${t}</td>${cols.map(()=>"<td>—</td>").join("")}</tr>`).join("");
+    const rows=teams.map(t=>`<tr${t===st.team?' class="bg-ac/15 font-bold"':""}><td class="border-b border-line px-2.5 py-2 text-left">${t}</td>${cols.map(()=>'<td class="border-b border-line px-2.5 py-2 text-right">—</td>').join("")}</tr>`).join("");
     const nm=st.team==="All Teams"?"":st.team+" · ";
     const pick="Choose a team above to see its games.";
-    $("#standBox").innerHTML=`<div class="card"><h3>Standings</h3><div class="tbl"><table><thead><tr><th>Team</th>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><p class="mu">Numbers appear once live data is connected (Stage 3).</p></div><div class="card"><h3>💡 Insight</h3><p class="mu">An insight about the standings and the selected team will appear here in a future version.</p></div><div class="card"><label class="sw"><input type="checkbox" id="past"${st.past?" checked":""}>Show completed games</label></div><div class="card"><h3>${nm}Upcoming games</h3><p class="mu">${st.team==="All Teams"?pick:"The schedule appears here once connected (Stage 3)."}</p></div>${st.past?`<div class="card"><h3>${nm}Completed games</h3><p class="mu">${st.team==="All Teams"?pick:"Final scores appear here once connected (Stage 3)."}</p></div>`:""}`;
+    const H3="m-0 mb-2 font-head text-base font-bold",MU="m-0 text-sm text-mu";
+    $("#standBox").innerHTML=`<div class="${CARD}"><h3 class="${H3}">Standings</h3><div class="max-h-[340px] overflow-auto rounded-xl border border-line"><table class="w-full border-collapse text-sm"><thead><tr><th class="sticky top-0 bg-card px-2.5 py-2 text-left text-xs text-mu">Team</th>${cols.map(c=>`<th class="sticky top-0 bg-card px-2.5 py-2 text-right text-xs text-mu">${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><p class="${MU} mt-2">Numbers appear once live data is connected.</p></div><div class="${CARD}"><h3 class="${H3}">Insight</h3><p class="${MU}">An insight about the standings and the selected team will appear here in a future version.</p></div><div class="${CARD}"><label class="flex cursor-pointer items-center gap-2.5 text-[15px] font-semibold"><input type="checkbox" id="past" class="h-5 w-5 accent-[#C6F432]"${st.past?" checked":""}>Show completed games</label></div><div class="${CARD}"><h3 class="${H3}">${nm}Upcoming games</h3><p class="${MU}">${st.team==="All Teams"?pick:"The schedule appears here once connected."}</p></div>${st.past?`<div class="${CARD}"><h3 class="${H3}">${nm}Completed games</h3><p class="${MU}">${st.team==="All Teams"?pick:"Final scores appear here once connected."}</p></div>`:""}`;
   }
-  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===st.tab));
+  document.querySelectorAll("nav button").forEach(b=>{const on=b.dataset.t===st.tab;b.classList.toggle("text-ac",on);b.classList.toggle("text-mu",!on);});
 }
-function when(){return st.mode==="all"?"All dates":st.mode==="week"?fmt(ago(7))+" – "+fmt(ago(1)):fmt(parse(st.date));}
 
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const vmeta=v=>"Uploaded "+fmt(new Date(v.published))+(v.duration?" · "+v.duration:"");
 const row=v=>{
-  const head=`<img src="${esc(v.thumb)}" alt=""><div><strong>${esc(v.title)}</strong>`;
-  if(v.blocked)return `<div class="vid dim">${head}<div class="warn">Not available in your region</div></div></div>`;
-  if(v.embeddable===false)return `<div class="vid">${head}<div class="mu">${vmeta(v)} · <a href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">Watch on YouTube ↗</a></div></div></div>`;
-  return `<div class="vid" data-v="${esc(v.id)}">${head}<div class="mu">${vmeta(v)}</div></div></div>`;
+  const head=`<img src="${esc(v.thumb)}" alt="" class="h-[68px] w-[120px] shrink-0 rounded-lg object-cover"><div class="min-w-0"><strong class="text-sm leading-snug">${esc(v.title)}</strong>`;
+  if(v.blocked)return `<div class="mt-3 flex gap-3 opacity-60">${head}<div class="mt-1 text-sm font-semibold text-amber-400">Not available in your region</div></div></div>`;
+  if(v.embeddable===false)return `<div class="mt-3 flex gap-3">${head}<div class="mt-1 text-xs text-mu">${vmeta(v)} · <a class="font-semibold text-ac" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">Watch on YouTube ↗</a></div></div></div>`;
+  return `<div class="mt-3 flex cursor-pointer gap-3" data-v="${esc(v.id)}">${head}<div class="mt-1 text-xs text-mu">${vmeta(v)}</div></div></div>`;
 };
+const link=(url,label,direct)=>`<a class="${pill(direct)}" href="${esc(url)}" target="_blank" rel="noopener">${PLAY}${esc(label)}</a>`;
 const card=g=>{
   const more=g.videos.slice(1);
   const fin=g.state==="ok"||g.state==="missing"||g.state==="unchecked";
   let body="";
-  if(g.state==="ok")body=row(g.videos[0])+(more.length?`<details><summary class="mu">${more.length} more video${more.length>1?"s":""} for this game</summary>${more.map(row).join("")}</details>`:"");
-  else if(g.state==="missing"||g.state==="unchecked"){const q=encodeURIComponent(`${g.away} vs ${g.home} ${st.league==="College"?"football ":""}highlights ${g.date}`);const gl=`<div class="btns"><a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">🔎 Search on Google ↗</a></div>`;body=(g.state==="missing"?`<div class="warn">⚠️ Highlights missing for this game</div>`:`<div class="mu">Not checked: older than the videos loaded so far.</div>`)+gl;}
-  else body=`<div class="mu">${g.state==="live"?"In progress":g.state==="postponed"?"Postponed":"Upcoming"}</div>`;
-  if(g.link&&(g.state==="ok"||g.state==="missing")&&!g.videos.some(v=>!v.blocked))body+=`<div class="btns"><a href="${esc(g.link)}" target="_blank" rel="noopener">▶ NBA.com game page ↗</a></div>`;
-  return `<div class="game"><strong>${esc(g.away)} at ${esc(g.home)}</strong><div class="mu">Game date ${fmt(parse(g.date))}${g.week?" · Week "+g.week:""}${fin?(st.showScores?" · Final "+g.aScore+"–"+g.hScore:" · Final"):""}</div>${body}</div>`;
+  if(g.state==="ok")body=row(g.videos[0])+(more.length?`<details class="mt-2"><summary class="cursor-pointer text-sm text-mu">${more.length} more video${more.length>1?"s":""} for this game</summary>${more.map(row).join("")}</details>`:"");
+  else if(g.state==="missing"||g.state==="unchecked"){const q=encodeURIComponent(`${g.away} vs ${g.home} ${st.league==="College"?"football ":""}highlights ${g.date}`);const gl=`<div class="mt-3 flex flex-wrap gap-2">${link("https://www.google.com/search?q="+q,"Search on Google",false)}</div>`;body=(g.state==="missing"?`<div class="mt-2 text-sm font-semibold text-amber-400">⚠️ Highlights missing for this game</div>`:`<div class="mt-2 text-sm text-mu">Not checked: older than the videos loaded so far.</div>`)+gl;}
+  else body=`<div class="mt-2 text-sm text-mu">${g.state==="live"?"In progress":g.state==="postponed"?"Postponed":"Upcoming"}</div>`;
+  if(g.link&&(g.state==="ok"||g.state==="missing")&&!g.videos.some(v=>!v.blocked))body+=`<div class="mt-3 flex flex-wrap gap-2">${link(g.link,"NBA.com game page",false)}</div>`;
+  return `<div class="${CARD}"><strong class="font-head text-base">${esc(g.away)} at ${esc(g.home)}</strong><div class="text-[13px] text-mu">Game date ${fmt(parse(g.date))}${g.week?" · Week "+g.week:""}${fin?(st.showScores?" · Final "+g.aScore+"–"+g.hScore:" · Final"):""}</div>${body}</div>`;
 };
-const logo=(u,n)=>u?`<img class="logo" src="${esc(u)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:`<span class="logo ph">${esc(n.slice(0,1))}</span>`;
-function bindPlay(r){r.querySelectorAll("[data-v]").forEach(el=>el.onclick=()=>{el.classList.add("play");el.innerHTML=`<iframe src="https://www.youtube.com/embed/${el.dataset.v}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px"></iframe>`;});}
+const logo=(u,n)=>u?`<img class="h-[30px] w-[30px] shrink-0 object-contain" src="${esc(u)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:`<span class="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-line text-xs font-bold">${esc(n.slice(0,1))}</span>`;
+function bindPlay(r){r.querySelectorAll("[data-v]").forEach(el=>el.onclick=()=>{el.className="mt-3";el.innerHTML=`<iframe src="https://www.youtube.com/embed/${el.dataset.v}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px"></iframe>`;});}
 function renderIl(d){
   const r=$("#res");
-  const when=g=>new Date(g.date).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-  const rows=d.games.map((g,i)=>{
-    const head=d.round==="all"&&(i===0||d.games[i-1].round!==g.round)?`<h3 class="rh">Round ${g.round}</h3>`:"";
-    const mid=g.state==="post"?(st.showScores?`${esc(g.hScore)} – ${esc(g.aScore)}`:"vs"):g.state==="in"?"Live":"vs";
-    const btns=g.links&&g.links.length?`<div class="btns">${g.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">▶ ${esc(l.label)} ↗</a>`).join("")}</div>`:"";
-    return head+`<div class="game"><div class="match"><div class="side">${logo(g.hLogo,g.home)}<span>${esc(g.home)}</span></div><div class="mid"><strong>${mid}</strong><span class="mu">${when(g)}</span></div><div class="side">${logo(g.aLogo,g.away)}<span>${esc(g.away)}</span></div></div>${btns}</div>`;
-  }).join("");
-  r.innerHTML=`<strong>Season ${esc(st.season)}-${+st.season+1-2000} · ${d.round==="all"?"All rounds":"Round "+d.round}</strong>`+(rows||`<p class="mu">No games found for this round and team.</p>`)+`<div class="mu" style="margin-top:8px">${d.estimated?"Rounds are estimated from the schedule order. ":""}Recap buttons go to the exact game when known; otherwise a Google search for it.${d.source?" Source: "+esc(d.source)+".":""}${d.maariv?(d.maariv.ok?" Maariv: "+d.maariv.listed+" recaps read, "+d.maariv.matched+" matched.":" Maariv list unavailable"+(d.maariv.why?" ("+esc(d.maariv.why)+")":"")+"."):""}${d.country?" Region: "+esc(d.country)+".":""}</div>`;
+  let lastRound=null,lastDay=null,html="";
+  for(const g of d.games){
+    if(d.round==="all"&&g.round!==lastRound){html+=`<h3 class="m-0 mt-3 font-head text-lg font-bold">Round ${g.round}</h3>`;lastRound=g.round;lastDay=null;}
+    const dt=new Date(g.date);
+    const day=dt.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"}).toUpperCase();
+    if(day!==lastDay){html+=`<div class="mt-1 text-xs font-bold tracking-widest text-mu">${esc(day)}</div>`;lastDay=day;}
+    const time=g.state==="in"?'<span class="font-bold text-ac">LIVE</span>':dt.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+    const sc=(v)=>g.state==="post"&&st.showScores?`<span class="font-head text-lg font-bold">${esc(v)}</span>`:"";
+    const btns=g.links&&g.links.length?`<div class="flex shrink-0 flex-col gap-2">${g.links.map(l=>link(l.url,l.label,!!l.direct)).join("")}</div>`:"";
+    html+=`<div class="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5"><div class="flex min-w-0 flex-1 flex-col gap-2"><div class="text-xs text-mu">${time}</div><div class="flex items-center gap-2.5">${logo(g.hLogo,g.home)}<span class="flex-1 text-[15px] font-semibold">${esc(g.home)}</span>${sc(g.hScore)}</div><div class="flex items-center gap-2.5">${logo(g.aLogo,g.away)}<span class="flex-1 text-[15px] font-semibold">${esc(g.away)}</span>${sc(g.aScore)}</div></div>${btns}</div>`;
+  }
+  r.innerHTML=`<div class="font-head text-lg font-bold">Season ${esc(st.season)}-${+st.season+1-2000} · ${d.round==="all"?"All rounds":"Round "+d.round}</div>`+(html||`<p class="m-0 text-sm text-mu">No games found for this round and team.</p>`)+`<div class="text-xs text-mu">${d.estimated?"Rounds are estimated from the schedule order. ":""}Recap buttons go to the exact game when known; otherwise a Google search for it.${d.source?" Source: "+esc(d.source)+".":""}${d.maariv?(d.maariv.ok?" Maariv: "+d.maariv.listed+" recaps read, "+d.maariv.matched+" matched.":" Maariv list unavailable"+(d.maariv.why?" ("+esc(d.maariv.why)+")":"")+"."):""}${d.country?" Region: "+esc(d.country)+".":""}</div>`;
 }
 async function searchIsrael(){
   const r=$("#res");r.hidden=false;r.textContent="Loading…";
@@ -182,8 +163,7 @@ async function searchIsrael(){
 }
 function renderGames(d){
   const r=$("#res");
-  r.innerHTML=d.games.length?d.games.map(card).join(""):"No games found for this team and date.";
-  r.innerHTML+=`<div class="mu" style="margin-top:8px">Schedule source: ${esc(d.source)}${d.note?" · "+esc(d.note):""}${d.country?" · Region: "+esc(d.country):""}</div>`;
+  r.innerHTML=(d.games.length?d.games.map(card).join(""):`<p class="m-0 text-sm text-mu">No games found for this team and date.</p>`)+`<div class="text-xs text-mu">Schedule source: ${esc(d.source)}${d.note?" · "+esc(d.note):""}${d.country?" · Region: "+esc(d.country):""}</div>`;
   bindPlay(r);
 }
 async function search(){
@@ -204,12 +184,13 @@ document.addEventListener("click",e=>{
   if(b.dataset.l){st.league=b.dataset.l;st.conf="";st.team=st.league==="College"?"Wisconsin Badgers":"All Teams";$("#res").hidden=true;}
   else if(b.dataset.s){if(st.league==="College")st.sport=b.dataset.s;else{st.conf=st.conf===b.dataset.s?"":b.dataset.s;st.team="All Teams";}$("#res").hidden=true;}
   else if(b.dataset.m){st.mode=b.dataset.m;if(b.dataset.d)st.date=b.dataset.d;}
+  else if(b.dataset.r!==undefined){st.round=b.dataset.r;draw();search();return;}
   else if(b.dataset.t){st.tab=b.dataset.t;}
   else if(b.id==="go"){search();return;}
   draw();
 });
 $("#team").addEventListener("change",e=>{st.team=e.target.value;if(st.tab==="stand")draw();});
-document.addEventListener("change",e=>{if(e.target.id==="past"){st.past=e.target.checked;draw();}if(e.target.id==="scores"){st.showScores=e.target.checked;try{localStorage.setItem("showScores",st.showScores?"1":"0")}catch(_){}if(st.last&&!$("#res").hidden){st.last.k==="il"?renderIl(st.last.d):renderGames(st.last.d);}}if(e.target.id==="season")st.season=e.target.value;if(e.target.id==="round")st.round=e.target.value;if(e.target.id==="region"){st.region=e.target.value;try{localStorage.setItem("region",st.region)}catch(_){}}});
+document.addEventListener("change",e=>{if(e.target.id==="past"){st.past=e.target.checked;draw();}if(e.target.id==="scores"){st.showScores=e.target.checked;try{localStorage.setItem("showScores",st.showScores?"1":"0")}catch(_){}if(st.last&&!$("#res").hidden){st.last.k==="il"?renderIl(st.last.d):renderGames(st.last.d);}}if(e.target.id==="season")st.season=e.target.value;if(e.target.id==="region"){st.region=e.target.value;try{localStorage.setItem("region",st.region)}catch(_){}}});
 
 draw();
 </script>
