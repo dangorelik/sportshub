@@ -18,15 +18,74 @@ const canon = (s) => {
 };
 const sameTeam = (a, b) => { const x = canon(a), y = canon(b); return x === y || x.includes(y) || y.includes(x); };
 
-// Maariv (Sport1) team video pages, keyed by canon(team name). Add one line per club.
+// Maariv (Sport1) pages. A recap found on the VOD list gets its own button; otherwise the team page (if known) or the VOD list.
+const VOD_URL = "https://sport1.maariv.co.il/vod/ligat-haal/";
 const MAARIV = {
   maccabihaifa: "https://sport1.maariv.co.il/soccer/teams/40674/video",
 };
+// Club names as Maariv writes them (Hebrew, with common short forms). Quotes and hyphens are ignored when matching.
+const HEB = {
+  maccabihaifa: ["מכבי חיפה"], hapoelhaifa: ["הפועל חיפה"],
+  maccabitelaviv: ["מכבי תל אביב", "מכבי תא"], hapoeltelaviv: ["הפועל תל אביב", "הפועל תא"],
+  beitarjerusalem: ["ביתר ירושלים", "ביתר ים", "ביתר"], hapoeljerusalem: ["הפועל ירושלים", "הפועל ים"],
+  hapoelbeersheva: ["הפועל באר שבע", "הפועל בש"], maccabinetanya: ["מכבי נתניה"],
+  bneisakhnin: ["בני סכנין"], kiryatshmona: ["קריית שמונה", "קרית שמונה"],
+  ironitiberias: ["עירוני טבריה", "טבריה"], hapoelpetahtikva: ["הפועל פתח תקווה", "הפועל פת"],
+  maccabipetahtikva: ["מכבי פתח תקווה", "מכבי פת"], hapoelramatgan: ["הפועל רמת גן", "הפועל רג"],
+};
+const heb = (t) => String(t).replace(/[\u0591-\u05C7]/g, "").replace(/["'״׳”“’‘`]/g, "").replace(/[-־–]/g, "").replace(/\s+/g, " ").trim();
+const hebVariants = (name) => { const c = canon(name); const k = HEB[c] ? c : Object.keys(HEB).find((x) => c.includes(x) || x.includes(c)); return k ? HEB[k].map(heb) : null; };
+
+function parseVod(html) {
+  const byUrl = new Map();
+  const re = /<a\b[^>]*href=["']([^"']*\/video\/\d+[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    let url;
+    try { url = new URL(m[1].replace(/&amp;/g, "&"), VOD_URL).href; } catch (e) { continue; }
+    const text = m[2].replace(/<[^>]+>/g, " ").replace(/&quot;|&#8221;|&#8220;/g, '"').replace(/&#8217;|&#039;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/&#\d+;|&\w+;/g, " ").replace(/\s+/g, " ").trim();
+    if (text) byUrl.set(url, ((byUrl.get(url) || "") + " " + text).trim());
+  }
+  return [...byUrl].map(([url, text]) => {
+    const clean = text.replace(/\b\d{1,2}:\d{2}(:\d{2})?\b(?!\s*[:\-–]\s*\d)/g, (t) => (/^\d{2}:\d{2}/.test(t) ? " " : t)); // drop running times like 02:18
+    const sc = /(\d{1,2})\s*[:\-–]\s*(\d{1,2})/.exec(clean);
+    return { url, title: text, norm: heb(clean), score: sc ? [sc[1], sc[2]] : null };
+  });
+}
+async function maarivRecaps() {
+  const hit = fresh("vod", 15 * 60e3);
+  if (hit) return hit;
+  const down = fresh("vodFail", 5 * 60e3);
+  if (down) return { ok: false, items: [], why: down };
+  try {
+    const r = await fetch(VOD_URL, { headers: { ...HDRS, "Accept": "text/html", "Accept-Language": "he,en;q=0.8" }, signal: AbortSignal.timeout(7000) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const items = parseVod(await r.text());
+    if (!items.length) throw new Error("no recaps found on the page");
+    return save("vod", { ok: true, items });
+  } catch (e) { const why = String(e.message); save("vodFail", why); return { ok: false, items: [], why }; }
+}
+function recapFor(g, items) {
+  const A = hebVariants(g.home), B = hebVariants(g.away);
+  if (!A || !B) return null;
+  const recent = Date.now() - Date.parse(g.date) < 10 * 864e5;
+  for (const r of items) {
+    if (!A.some((v) => r.norm.includes(v)) || !B.some((v) => r.norm.includes(v))) continue;
+    if (r.score) {
+      const [x, y] = r.score;
+      if (!((x == g.hScore && y == g.aScore) || (x == g.aScore && y == g.hScore))) continue;
+    } else if (!recent) continue;
+    return r;
+  }
+  return null;
+}
+
 // Links shown on a finished game's card. Edit this function to change them per country.
-function linksFor(g, cc) {
+function linksFor(g, cc, items) {
   const out = [{ label: cc === "IL" ? "Sport5" : "Sport5 (may only play in Israel)", url: SPORT5 }];
-  const m = MAARIV[canon(g.home)] || MAARIV[canon(g.away)];
-  if (m) out.push({ label: "Maariv", url: m });
+  const hit = recapFor(g, items || []);
+  if (hit) out.push({ label: "Maariv recap", url: hit.url, direct: true });
+  else out.push({ label: "Maariv", url: MAARIV[canon(g.home)] || MAARIV[canon(g.away)] || VOD_URL });
   return out;
 }
 
@@ -98,14 +157,16 @@ module.exports = async (req, res) => {
     const out = await viaSportsDb(y, wantAll, roundNum), source = "TheSportsDB";
     const team = req.query.team || "";
     const cc = country(req);
+    const vod = await maarivRecaps();
     const games = out.games
       .filter((g) => !team || sameTeam(g.home, team) || sameTeam(g.away, team))
       .sort((x, y2) => (wantAll ? y2.round - x.round : 0) || String(x.date).localeCompare(String(y2.date)))
-      .map((g) => ({ ...g, links: g.state === "post" ? linksFor(g, cc) : [] }));
+      .map((g) => ({ ...g, links: g.state === "post" ? linksFor(g, cc, vod.items) : [] }));
+    const matched = games.filter((g) => g.links.some((l) => l.direct)).length;
     res.setHeader("Cache-Control", "private, max-age=300");
-    res.status(200).json({ round: out.round, games, source, estimated: out.estimated, country: cc });
+    res.status(200).json({ round: out.round, games, source, estimated: out.estimated, country: cc, maariv: { ok: vod.ok, listed: vod.items.length, matched, why: vod.why || "" } });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 };
-module.exports.helpers = { canon, sameTeam, linksFor, fromTsdb };
+module.exports.helpers = { canon, sameTeam, linksFor, fromTsdb, parseVod, recapFor, heb };
