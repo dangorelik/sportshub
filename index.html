@@ -16,7 +16,7 @@ button{font-family:inherit;cursor:pointer}
 </style>
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
-window.tailwind=window.tailwind||{};tailwind.config={theme:{extend:{colors:{base:"#0B1020",card:"#151C33",line:"#26304D",ink:"#F1F5F9",mu:"#A3AEC2",ac:"#C6F432"},fontFamily:{head:["Space Grotesk","sans-serif"],sans:["Inter","system-ui","sans-serif"]}}}};
+window.tailwind=window.tailwind||{};tailwind.config={theme:{extend:{colors:{base:"#0B1020",card:"#151C33",line:"#26304D",ink:"#F1F5F9",mu:"#C5CEDD",ac:"#C6F432"},fontFamily:{head:["Space Grotesk","sans-serif"],sans:["Inter","system-ui","sans-serif"]}}}};
 </script>
 </head>
 <body class="bg-base text-ink font-sans antialiased">
@@ -33,7 +33,7 @@ window.tailwind=window.tailwind||{};tailwind.config={theme:{extend:{colors:{base
     <div id="dateBox"><div id="quick" class="flex flex-wrap gap-2"></div></div>
     <div id="roundBox" class="flex flex-col gap-3" hidden>
       <div class="flex items-center justify-between gap-3">
-        <span class="font-head text-lg font-bold">Season</span>
+        <span class="font-head text-lg font-bold text-white">Season</span>
         <select id="season" aria-label="Season" class="h-11 rounded-xl border border-line bg-card px-3.5 text-[15px] font-semibold text-ink"></select>
       </div>
       <div id="rounds" class="flex gap-2 overflow-x-auto pb-1"></div>
@@ -44,7 +44,7 @@ window.tailwind=window.tailwind||{};tailwind.config={theme:{extend:{colors:{base
   </section>
 
   <section id="other" class="rounded-2xl border border-line bg-card p-4" hidden>
-    <h2 class="m-0 mb-1.5 font-head text-lg font-bold"></h2>
+    <h2 class="m-0 mb-1.5 font-head text-lg font-bold text-white"></h2>
     <p class="m-0 text-sm text-mu" id="otherTxt"></p>
     <div id="regionBox" hidden>
       <label for="region" class="mb-1.5 mt-3 block text-[13px] font-semibold text-mu">Region (changes which videos and links you see)</label>
@@ -134,7 +134,7 @@ function renderIl(d){
   const r=$("#res");
   let lastRound=null,lastDay=null,html="";
   for(const g of d.games){
-    if(d.round==="all"&&g.round!==lastRound){html+=`<h3 class="m-0 mt-3 font-head text-lg font-bold">Round ${g.round}</h3>`;lastRound=g.round;lastDay=null;}
+    if(d.round==="all"&&g.round!==lastRound){html+=`<h3 class="m-0 mt-3 font-head text-lg font-bold text-white">Round ${g.round}</h3>`;lastRound=g.round;lastDay=null;}
     const dt=new Date(g.date);
     const day=dt.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"}).toUpperCase();
     if(day!==lastDay){html+=`<div class="mt-1 text-xs font-bold tracking-widest text-mu">${esc(day)}</div>`;lastDay=day;}
@@ -143,7 +143,7 @@ function renderIl(d){
     const btns=g.links&&g.links.length?`<div class="flex shrink-0 flex-col gap-2">${g.links.map(l=>link(l.url,l.label,!!l.direct)).join("")}</div>`:"";
     html+=`<div class="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5"><div class="flex min-w-0 flex-1 flex-col gap-2"><div class="text-xs text-mu">${time}</div><div class="flex items-center gap-2.5">${logo(g.hLogo,g.home)}<span class="flex-1 text-[15px] font-semibold">${esc(g.home)}</span>${sc(g.hScore)}</div><div class="flex items-center gap-2.5">${logo(g.aLogo,g.away)}<span class="flex-1 text-[15px] font-semibold">${esc(g.away)}</span>${sc(g.aScore)}</div></div>${btns}</div>`;
   }
-  r.innerHTML=`<div class="font-head text-lg font-bold">Season ${esc(st.season)}-${+st.season+1-2000} · ${d.round==="all"?"All rounds":"Round "+d.round}</div>`+(html||`<p class="m-0 text-sm text-mu">No games found for this round and team.</p>`)+`<div class="text-xs text-mu">${d.estimated?"Rounds are estimated from the schedule order. ":""}Recap buttons go to the exact game when known; otherwise a Google search for it.${d.source?" Source: "+esc(d.source)+".":""}${d.maariv?(d.maariv.ok?" Maariv: "+d.maariv.listed+" recaps read, "+d.maariv.matched+" matched.":" Maariv list unavailable"+(d.maariv.why?" ("+esc(d.maariv.why)+")":"")+"."):""}${d.country?" Region: "+esc(d.country)+".":""}</div>`;
+  r.innerHTML=`<div class="font-head text-lg font-bold text-white">Season ${esc(st.season)}-${+st.season+1-2000} · ${d.round==="all"?"All rounds":"Round "+d.round}</div>`+(html||`<p class="m-0 text-sm text-mu">No games found for this round and team.</p>`)+`<div class="text-xs text-mu">${d.estimated?"Rounds are estimated from the schedule order. ":""}Recap buttons go to the exact game when known; otherwise a Google search for it.${d.source?" Source: "+esc(d.source)+".":""}${d.maariv?(d.maariv.ok?" Maariv: "+d.maariv.listed+" recaps read, "+d.maariv.matched+" matched.":" Maariv list unavailable"+(d.maariv.why?" ("+esc(d.maariv.why)+")":"")+"."):""}${d.country?" Region: "+esc(d.country)+".":""}</div>`;
 }
 async function searchIsrael(){
   const r=$("#res");r.hidden=false;r.textContent="Loading…";
@@ -174,39 +174,88 @@ async function search(){
 }
 
 /* ---- Standings ---- */
-const SC={},TG={};
+const SC={},SP={},TG={},NG={};
 const nrm=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const sameName=(a,b)=>{a=nrm(a);b=nrm(b);return !!a&&!!b&&(a===b||a.includes(b)||b.includes(a));};
-function ensureStand(){
-  const k=st.league;if(SC[k])return;
-  SC[k]={loading:true};
-  fetch("/api/standings?league="+k).then(r=>r.json().then(d=>({ok:r.ok,d}))).then(({ok,d})=>{SC[k]=ok?{data:d}:{error:d.error||"Request failed"};}).catch(e=>{SC[k]={error:e.message};}).then(()=>{if(st.tab==="stand")draw();});
+const KEYS={MLB:[0,2],NBA:[0,2],College:[0,2],NFL:[0,3],Israel:[5,4]};
+const numv=v=>parseFloat(v)||0;
+const sortedRows=(rows)=>{const[k1,k2]=KEYS[st.league]||[0,0];return rows.slice().sort((x,y)=>numv(y.vals[k1])-numv(x.vals[k1])||numv(y.vals[k2])-numv(x.vals[k2]));};
+const ord=n=>n+(["st","nd","rd"][((n+90)%100-10)%10-1]||"th");
+function load(cache,key,url,after){
+  if(cache[key])return;
+  cache[key]={loading:true};
+  fetch(url).then(r=>r.json().then(d=>({ok:r.ok,d}))).then(({ok,d})=>{cache[key]=ok?{data:d}:{error:d.error||"Request failed"};}).catch(e=>{cache[key]={error:e.message};}).then(()=>{if(st.tab==="stand")draw();});
 }
-function ensureTeamGames(){
-  if(st.league!=="Israel"||st.team==="All Teams")return;
-  const k=st.season+"|"+st.team;if(TG[k])return;
-  TG[k]={loading:true};
-  fetch("/api/israel?"+new URLSearchParams({country:st.region,season:st.season,round:"all",team:st.team})).then(r=>r.json().then(d=>({ok:r.ok,d}))).then(({ok,d})=>{TG[k]=ok?{games:d.games}:{error:d.error||"Request failed"};}).catch(e=>{TG[k]={error:e.message};}).then(()=>{if(st.tab==="stand")draw();});
+function ensureStand(){load(SC,st.league,"/api/standings?league="+st.league);}
+function findRow(data,team){for(const g of data.groups)for(const r of g.rows)if(sameName(r.team,team))return{g,r};return null;}
+function teamId(){const e=SC[st.league];if(!e||!e.data||st.team==="All Teams")return "";const f=findRow(e.data,st.team);return f?f.r.id||"":"";}
+function ensureNext(){
+  if(st.team==="All Teams")return;
+  if(st.league==="Israel"){const k=st.season+"|"+st.team;if(!TG[k]){TG[k]={loading:true};fetch("/api/israel?"+new URLSearchParams({country:st.region,season:st.season,round:"all",team:st.team})).then(r=>r.json().then(d=>({ok:r.ok,d}))).then(({ok,d})=>{TG[k]=ok?{games:d.games}:{error:d.error||"Request failed"};}).catch(e=>{TG[k]={error:e.message};}).then(()=>{if(st.tab==="stand")draw();});}return;}
+  const id=teamId();if(id)load(NG,st.league+"|"+id,"/api/nextgames?league="+st.league+"&id="+id+"&count=3");
 }
-function teamGamesHtml(kind){
+function nextGamesHtml(){
   const MU="m-0 text-sm text-mu";
-  if(st.league!=="Israel")return `<p class="${MU}">Team schedules for this league are coming in a later update.</p>`;
-  if(st.team==="All Teams")return `<p class="${MU}">Choose a team above to see its games.</p>`;
-  const e=TG[st.season+"|"+st.team];
-  if(!e||e.loading)return `<p class="${MU}">Loading…</p>`;
-  if(e.error)return `<p class="${MU}">Could not load games: ${esc(e.error)}</p>`;
-  const list=e.games.filter(g=>kind==="up"?g.state!=="post":g.state==="post");
-  if(kind==="done")list.reverse();
-  if(!list.length)return `<p class="${MU}">${kind==="up"?"No upcoming games found.":"No completed games found."}</p>`;
+  if(st.team==="All Teams")return `<p class="${MU}">Tap a team in the table (or pick one above) to see its next games.</p>`;
+  let list;
+  if(st.league==="Israel"){
+    const e=TG[st.season+"|"+st.team];
+    if(!e||e.loading)return `<p class="${MU}">Loading…</p>`;
+    if(e.error)return `<p class="${MU}">Could not load games: ${esc(e.error)}</p>`;
+    list=e.games.filter(g=>g.state!=="post").sort((x,y)=>x.date.localeCompare(y.date)).slice(0,3).map(g=>({date:g.date,home:g.home,away:g.away,live:g.state==="in",round:g.round}));
+  }else{
+    const id=teamId();
+    if(!SC[st.league]||SC[st.league].loading)return `<p class="${MU}">Loading…</p>`;
+    if(!id)return `<p class="${MU}">Next games are not available for this team.</p>`;
+    const e=NG[st.league+"|"+id];
+    if(!e||e.loading)return `<p class="${MU}">Loading…</p>`;
+    if(e.error)return `<p class="${MU}">Could not load games: ${esc(e.error)}</p>`;
+    list=e.data.games;
+  }
+  if(!list.length)return `<p class="${MU}">No upcoming games found (the season may be over).</p>`;
   return list.map(g=>{
     const dt=new Date(g.date);
-    const when=dt.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+(g.state==="post"?"":" · "+dt.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}));
-    const sc=g.state==="post"?(st.showScores?`${esc(g.hScore)} – ${esc(g.aScore)}`:"Final"):g.state==="in"?"LIVE":"vs";
-    return `<div class="flex items-center gap-2.5 border-b border-line py-2.5 text-sm last:border-0"><span class="w-[92px] shrink-0 text-xs text-mu">${esc(when)}<br>Round ${esc(g.round)}</span><span class="flex-1 font-semibold">${esc(g.home)}</span><span class="shrink-0 font-head font-bold ${g.state==="in"?"text-ac":""}">${sc}</span><span class="flex-1 text-right font-semibold">${esc(g.away)}</span></div>`;
+    const when=dt.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+" · "+dt.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+    const sep=st.league==="Israel"?"vs":"at";
+    const [x,y]=st.league==="Israel"?[g.home,g.away]:[g.away,g.home];
+    return `<div class="border-b border-line py-2.5 last:border-0"><div class="text-xs text-mu">${g.live?'<span class="font-bold text-ac">LIVE</span> · ':""}${esc(when)}${g.round?" · Round "+esc(g.round):""}</div><div class="mt-0.5 text-[15px] font-semibold text-white">${esc(x)} <span class="font-normal text-mu">${sep}</span> ${esc(y)}</div></div>`;
   }).join("");
 }
+function insightHtml(){
+  const MU="m-0 text-sm leading-relaxed text-white/90";
+  const e=SC[st.league];
+  if(st.league==="College"&&st.sport==="Baseball")return `<p class="${MU}">Insights for college baseball will come later.</p>`;
+  if(!e||e.loading)return `<p class="${MU}">Loading…</p>`;
+  if(e.error)return `<p class="${MU}">Insight needs the standings, which could not be loaded.</p>`;
+  const d=e.data,il=st.league==="Israel";
+  load(SP,st.league,"/api/standings?league="+st.league+"&prev=1");
+  const prev=SP[st.league]&&SP[st.league].data;
+  const rec=v=>il?v[5]+" points":v[0]+"–"+v[1]+(st.league==="NFL"&&numv(v[2])?"–"+v[2]:"");
+  let lines=[];
+  if(st.team!=="All Teams"){
+    const f=findRow(d,st.team);
+    if(!f)return `<p class="${MU}">${esc(st.team)} is not in this table.</p>`;
+    const rows=sortedRows(f.g.rows),i=rows.findIndex(r=>r===f.r),lead=rows[0],[k1]=KEYS[st.league];
+    const me=f.r.vals;
+    const gap=numv(lead.vals[k1])-numv(me[k1]);
+    const unit=il?"points":"wins";
+    lines.push(i===0?`${f.r.team} lead ${f.g.name} at ${rec(me)}${rows[1]?`, ${numv(me[k1])-numv(rows[1].vals[k1])} ${unit} ahead of ${rows[1].team}`:""}.`:`${f.r.team} are ${ord(i+1)} in ${f.g.name} at ${rec(me)}, ${gap} ${unit} behind ${lead.team}.`);
+    if(prev){
+      const pf=findRow(prev,st.team);
+      if(pf){
+        if(il){const cur=numv(me[5])/Math.max(1,numv(me[0])),old=numv(pf.r.vals[5])/Math.max(1,numv(pf.r.vals[0]));lines.push(`Last season they ended on ${pf.r.vals[5]} points from ${pf.r.vals[0]} games (${old.toFixed(2)} per game). This season: ${cur.toFixed(2)} per game, ${cur>=old?"better":"lower"}.`);}
+        else{const pi=il?3:2,pc=pf.r.vals[st.league==="NFL"?3:2],cc=me[st.league==="NFL"?3:2];lines.push(`Last season they finished ${rec(pf.r.vals)} (${pc}). Their win rate is now ${cc}, ${numv(cc)>=numv(pc)?"up":"down"} from last year.`);}
+      }
+    }
+  }else{
+    if(d.groups.length===1){const rows=sortedRows(d.groups[0].rows);lines.push(`${rows[0].team} lead the table with ${rec(rows[0].vals)}${rows[1]?`, ${numv(rows[0].vals[KEYS[st.league][0]])-numv(rows[1].vals[KEYS[st.league][0]])} ahead of ${rows[1].team}`:""}.`);}
+    else lines.push("Group leaders: "+d.groups.map(g=>{const r=sortedRows(g.rows)[0];return `${r.team} (${rec(r.vals)})`;}).join(", ")+".");
+    lines.push("Pick a team to see how it compares with last season.");
+  }
+  return lines.map(l=>`<p class="${MU} mb-2 last:mb-0">${esc(l)}</p>`).join("")+`<p class="m-0 mt-2 text-xs text-mu">Worked out from the standings tables.</p>`;
+}
 function standHtml(teams){
-  const H3="m-0 mb-2 font-head text-base font-bold",MU="m-0 text-sm text-mu";
+  const H3="m-0 mb-2 font-head text-base font-bold text-white",MU="m-0 text-sm text-mu";
   let tables="";
   if(st.league==="College"&&st.sport==="Baseball")tables=`<div class="${CARD}"><p class="${MU}">College baseball standings aren't connected yet.</p></div>`;
   else{
@@ -217,12 +266,12 @@ function standHtml(teams){
     else{
       let groups=e.data.groups;
       if(st.league==="NBA"&&st.conf){const w=st.conf==="West"?/west/i:/east/i;const f=groups.filter(g=>w.test(g.name));if(f.length)groups=f;}
-      tables=groups.map(g=>`<div class="${CARD}"><h3 class="${H3}">${esc(g.name)}</h3><div class="overflow-x-auto rounded-xl border border-line"><table class="w-full border-collapse text-sm"><thead><tr><th class="px-2.5 py-2 text-left text-xs text-mu">Team</th>${e.data.cols.map(c=>`<th class="px-2.5 py-2 text-right text-xs text-mu">${c}</th>`).join("")}</tr></thead><tbody>${g.rows.map(r=>{const on=st.team!=="All Teams"&&sameName(r.team,st.team);return `<tr class="${on?"bg-ac/15 font-bold":""}"><td class="border-b border-line px-2.5 py-2 text-left"><span class="flex items-center gap-2">${r.logo?`<img src="${esc(r.logo)}" alt="" class="h-5 w-5 object-contain" loading="lazy" onerror="this.style.display='none'">`:""}${esc(r.team)}</span></td>${r.vals.map(v=>`<td class="border-b border-line px-2.5 py-2 text-right">${esc(v)}</td>`).join("")}</tr>`;}).join("")}</tbody></table></div></div>`).join("")+`<div class="text-xs text-mu">Source: ${esc(e.data.source)}${e.data.season?" · Season "+esc(e.data.season):""}</div>`;
+      tables=groups.map(g=>`<div class="${CARD}"><h3 class="${H3}">${esc(g.name)}</h3><div class="overflow-x-auto rounded-xl border border-line"><table class="w-full border-collapse text-sm"><thead><tr><th class="px-2.5 py-2 text-left text-xs text-mu">Team</th>${e.data.cols.map(c=>`<th class="px-2.5 py-2 text-right text-xs text-mu">${c}</th>`).join("")}</tr></thead><tbody>${sortedRows(g.rows).map(r=>{const on=st.team!=="All Teams"&&sameName(r.team,st.team);return `<tr class="${on?"bg-ac/15 font-bold":""}"><td class="border-b border-line p-0 text-left"><button data-pick="${esc(r.team)}" class="flex w-full items-center gap-2 px-2.5 py-3 text-left ${on?"text-ac":"text-white"}">${r.logo?`<img src="${esc(r.logo)}" alt="" class="h-5 w-5 object-contain" loading="lazy" onerror="this.style.display='none'">`:""}${esc(r.team)}</button></td>${r.vals.map(v=>`<td class="border-b border-line px-2.5 py-2 text-right text-white/90">${esc(v)}</td>`).join("")}</tr>`;}).join("")}</tbody></table></div></div>`).join("")+`<div class="text-xs text-mu">Source: ${esc(e.data.source)}${e.data.season?" · Season "+esc(e.data.season):""}. Tap a team to select it.</div>`;
     }
   }
-  ensureTeamGames();
+  ensureNext();
   const nm=st.team==="All Teams"?"":st.team+" · ";
-  return tables+`<div class="${CARD}"><h3 class="${H3}">Insight</h3><p class="${MU}">An insight about the standings and the selected team will appear here in a future version.</p></div><div class="${CARD}"><label class="flex cursor-pointer items-center gap-2.5 text-[15px] font-semibold"><input type="checkbox" id="past" class="h-5 w-5 accent-[#C6F432]"${st.past?" checked":""}>Show completed games</label></div><div class="${CARD}"><h3 class="${H3}">${esc(nm)}Upcoming games</h3>${teamGamesHtml("up")}</div>`+(st.past?`<div class="${CARD}"><h3 class="${H3}">${esc(nm)}Completed games</h3>${teamGamesHtml("done")}</div>`:"");
+  return tables+`<div class="${CARD}"><h3 class="${H3}">Insight${st.team!=="All Teams"?" · "+esc(st.team):""}</h3>${insightHtml()}</div><div class="${CARD}"><h3 class="${H3}">${esc(nm)}Next 3 games</h3>${nextGamesHtml()}</div>`;
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -232,6 +281,7 @@ document.addEventListener("click",e=>{
   else if(b.dataset.r!==undefined){st.round=b.dataset.r;draw();search();return;}
   else if(b.dataset.t){st.tab=b.dataset.t;}
   else if(b.dataset.retry){delete SC[st.league];}
+  else if(b.dataset.pick){const nameP=b.dataset.pick;const m=L[st.league].find(t=>sameName(t,nameP))||nameP;if(st.team===m)st.team="All Teams";else{st.team=m;if(st.league==="NBA"&&st.conf&&EAST.has(m)!==(st.conf==="East"))st.conf="";}}
   else if(b.id==="go"){search();return;}
   draw();
 });

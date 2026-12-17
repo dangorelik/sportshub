@@ -16,13 +16,13 @@ const pct = (v) => (v === undefined || v === null || v === "" || Number.isNaN(+v
 const sortRows = (rows) => rows; // sources already return their own order
 
 /* ---- MLB ---- */
-async function mlb() {
-  const d = new Date();
-  const season = d.getUTCMonth() >= 2 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
+const seasonYear = (d, startMonth) => (d.getUTCMonth() >= startMonth ? d.getUTCFullYear() : d.getUTCFullYear() - 1);
+async function mlb(prev) {
+  const season = seasonYear(new Date(), 2) - (prev ? 1 : 0);
   const j = await getJson("https://statsapi.mlb.com/api/v1/standings?leagueId=103,104&season=" + season + "&standingsTypes=regularSeason&hydrate=division,league", "MLB standings");
   const groups = (j.records || []).map((r) => ({
     name: (r.division && r.division.name) || (r.league && r.league.name) || "MLB",
-    rows: (r.teamRecords || []).map((t) => ({ team: t.team.name, vals: [num(t.wins), num(t.losses), pct(t.winningPercentage), t.gamesBack === "-" ? "—" : String(t.gamesBack)] })),
+    rows: (r.teamRecords || []).map((t) => ({ team: t.team.name, id: String(t.team.id || ""), vals: [num(t.wins), num(t.losses), pct(t.winningPercentage), t.gamesBack === "-" ? "—" : String(t.gamesBack)] })),
   }));
   return { cols: ["W", "L", "PCT", "GB"], groups, season: String(season) };
 }
@@ -47,19 +47,18 @@ async function espn(path, cols, pick, label, query) {
   const raw = espnGroups(j, [], "");
   const groups = raw.map((g) => ({
     name: g.name,
-    rows: g.entries.map((e) => ({ team: (e.team && (e.team.displayName || e.team.name)) || "?", vals: pick(e) })),
+    rows: g.entries.map((e) => ({ team: (e.team && (e.team.displayName || e.team.name)) || "?", id: String((e.team && e.team.id) || ""), vals: pick(e) })),
   })).filter((g) => g.rows.length);
   if (!groups.length) throw new Error(label + " standings: unexpected format");
   return { cols, groups };
 }
-const nba = () => espn("basketball/nba", ["W", "L", "PCT", "GB"], (e) => [num(espnStat(e, "wins")), num(espnStat(e, "losses")), pct(espnStat(e, "winPercent")), (() => { const g = espnStat(e, "gamesBehind"); return g === undefined || +g === 0 ? "—" : String(g); })()], "NBA");
-const nfl = () => espn("football/nfl", ["W", "L", "T", "PCT"], (e) => [num(espnStat(e, "wins")), num(espnStat(e, "losses")), num(espnStat(e, "ties")), pct(espnStat(e, "winPercent"))], "NFL", "?level=3");
-const college = () => espn("football/college-football", ["W", "L", "PCT"], (e) => [num(espnStat(e, "wins")), num(espnStat(e, "losses")), pct(espnStat(e, "winPercent"))], "College football", "?group=5");
+const nba = (prev) => espn("basketball/nba", ["W", "L", "PCT", "GB"], (e) => [num(espnStat(e, "wins")), num(espnStat(e, "losses")), pct(espnStat(e, "winPercent")), (() => { const g = espnStat(e, "gamesBehind"); return g === undefined || +g === 0 ? "—" : String(g); })()], "NBA", "?season=" + (seasonYear(new Date(), 9) + 1 - (prev ? 1 : 0)));
+const nfl = (prev) => espn("football/nfl", ["W", "L", "T", "PCT"], (e) => [num(espnStat(e, "wins")), num(espnStat(e, "losses")), num(espnStat(e, "ties")), pct(espnStat(e, "winPercent"))], "NFL", "?level=3&season=" + (seasonYear(new Date(), 2) - (prev ? 1 : 0)));
+const college = (prev) => espn("football/college-football", ["W", "L", "PCT"], (e) => [num(espnStat(e, "wins")), num(espnStat(e, "losses")), pct(espnStat(e, "winPercent"))], "College football", "?group=5&season=" + (seasonYear(new Date(), 2) - (prev ? 1 : 0)));
 
 /* ---- Israeli Premier League (TheSportsDB) ---- */
-async function israel() {
-  const d = new Date();
-  const y = d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
+async function israel(prev) {
+  const y = seasonYear(new Date(), 6) - (prev ? 1 : 0);
   const key = process.env.SPORTSDB_KEY || "123";
   const j = await getJson("https://www.thesportsdb.com/api/v1/json/" + key + "/lookuptable.php?l=4644&s=" + y + "-" + (y + 1), "Israel standings");
   const t = (j.table || []).slice().sort((a, b) => (+a.intRank || 99) - (+b.intRank || 99));
@@ -78,8 +77,10 @@ module.exports = async (req, res) => {
   const S = SOURCES[league];
   if (!S) return res.status(400).json({ error: "Unknown league" });
   try {
-    let out = fresh("st|" + league, 30 * 60e3);
-    if (!out) out = save("st|" + league, { ...(await S[0]()), source: S[1] });
+    const prev = String(req.query.prev || "") === "1";
+    const ck = "st|" + league + (prev ? "|prev" : "");
+    let out = fresh(ck, 30 * 60e3);
+    if (!out) out = save(ck, { ...(await S[0](prev)), source: S[1] });
     res.setHeader("Cache-Control", "public, s-maxage=900");
     res.status(200).json(out);
   } catch (e) {
