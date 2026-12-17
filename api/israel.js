@@ -1,6 +1,6 @@
 // Runs on Vercel's server. Israeli Premier League games by round.
-// Main source: TheSportsDB (it gives the real round number and club badges).
-// Backup source: ESPN's scoreboard (rounds are then estimated from the schedule order).
+// Source: TheSportsDB (it gives the real round number and club badges).
+// ESPN does not carry this league, so there is no backup source.
 const mem = {};
 const fresh = (k, ms) => (mem[k] && Date.now() - mem[k].t < ms ? mem[k].v : null);
 const save = (k, v) => ((mem[k] = { t: Date.now(), v }), v);
@@ -34,11 +34,14 @@ const addDays = (d, k) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t
 const currentSeason = () => { const d = new Date(); return d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; };
 
 /* ---------------- Main source: TheSportsDB ---------------- */
-const TSDB = "https://www.thesportsdb.com/api/v1/json/" + (process.env.SPORTSDB_KEY || "3");
+const TSDB = "https://www.thesportsdb.com/api/v1/json/" + (process.env.SPORTSDB_KEY || "123");
 const LEAGUE_ID = "4644";
 async function tsdb(path) {
   const r = await fetch(TSDB + "/" + path, { headers: HDRS });
-  if (!r.ok) throw new Error("SportsDB error " + r.status + " (" + path.split("?")[0] + ")");
+  if (!r.ok) {
+    const body = (await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 100);
+    throw new Error("SportsDB error " + r.status + " (" + path.split("?")[0] + ")" + (body ? ": " + body : ""));
+  }
   return r.json();
 }
 function fromTsdb(e) {
@@ -85,70 +88,6 @@ async function viaSportsDb(y, wantAll, roundNum) {
   return { round: "all", games, estimated: false };
 }
 
-/* ---------------- Backup source: ESPN ---------------- */
-const BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer/isr.1/scoreboard";
-async function espnGet(dates, limit) {
-  const r = await fetch(BASE + "?" + (limit ? "limit=" + limit + "&" : "") + "dates=" + dates, { headers: HDRS });
-  if (!r.ok) {
-    const body = (await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 100);
-    throw new Error("ESPN error " + r.status + " (dates " + dates + ")" + (body ? ": " + body : ""));
-  }
-  return ((await r.json()).events) || [];
-}
-async function piece(from, to, budget) {
-  let firstErr;
-  for (const lim of [0, 500]) {
-    try { return await espnGet(n(from) + "-" + n(to), lim); } catch (e) { firstErr = firstErr || e; }
-  }
-  const days = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
-  if (budget.left < days.length) throw firstErr;
-  budget.left -= days.length;
-  const parts = await Promise.allSettled(days.map((d) => espnGet(n(d))));
-  if (parts.every((p) => p.status === "rejected")) throw firstErr;
-  return parts.flatMap((p) => (p.status === "fulfilled" ? p.value : []));
-}
-function assignRounds(games) {
-  const counts = {};
-  for (const g of games) {
-    const r = Math.max(counts[g.home] || 0, counts[g.away] || 0) + 1;
-    g.round = r;
-    counts[g.home] = counts[g.away] = r;
-  }
-  return games;
-}
-async function loadEspnSeason(y) {
-  const k = "s" + y;
-  const hit = fresh(k, 15 * 60e3);
-  if (hit) return hit;
-  const today = new Date().toISOString().slice(0, 10);
-  const start = y + "-07-15";
-  let end = y + 1 + "-06-30";
-  if (addDays(today, 45) < end) end = addDays(today, 45);
-  const budget = { left: 93 };
-  const jobs = [];
-  for (let f = start; f <= end; f = addDays(f, 31)) { const t = addDays(f, 30); jobs.push(piece(f, t > end ? end : t, budget)); }
-  const events = (await Promise.all(jobs)).flat();
-  const seen = new Set();
-  const games = events.filter((e) => !seen.has(e.id) && seen.add(e.id)).map((e) => {
-    const c = e.competitions[0].competitors;
-    const h = c.find((x) => x.homeAway === "home"), a = c.find((x) => x.homeAway === "away");
-    return { id: e.id, date: e.date, state: e.status.type.state, home: h.team.displayName, away: a.team.displayName, hScore: h.score, aScore: a.score, hLogo: h.team.logo || "", aLogo: a.team.logo || "" };
-  }).sort((x, y2) => x.date.localeCompare(y2.date));
-  return save(k, assignRounds(games));
-}
-function latestRound(all) {
-  const done = {};
-  for (const g of all) if (g.state === "post") done[g.round] = (done[g.round] || 0) + 1;
-  const rounds = Object.keys(done).map(Number);
-  const full = rounds.filter((r) => done[r] >= 4);
-  return full.length ? Math.max(...full) : rounds.length ? Math.max(...rounds) : 1;
-}
-async function viaEspn(y, wantAll, roundNum) {
-  const all = await loadEspnSeason(y);
-  return { round: wantAll ? "all" : roundNum || latestRound(all), games: all, estimated: true, filterRound: !wantAll };
-}
-
 /* ---------------- Request handler ---------------- */
 module.exports = async (req, res) => {
   const y = parseInt(req.query.season, 10);
@@ -156,16 +95,11 @@ module.exports = async (req, res) => {
   const wantAll = req.query.round === "all";
   const roundNum = wantAll ? 0 : parseInt(req.query.round, 10) || 0;
   try {
-    let out, source = "TheSportsDB";
-    try { out = await viaSportsDb(y, wantAll, roundNum); }
-    catch (e1) {
-      try { out = await viaEspn(y, wantAll, roundNum); source = "ESPN (backup)"; }
-      catch (e2) { throw new Error(e1.message + " | " + e2.message); }
-    }
+    const out = await viaSportsDb(y, wantAll, roundNum), source = "TheSportsDB";
     const team = req.query.team || "";
     const cc = country(req);
     const games = out.games
-      .filter((g) => (!out.filterRound || g.round === out.round) && (!team || sameTeam(g.home, team) || sameTeam(g.away, team)))
+      .filter((g) => !team || sameTeam(g.home, team) || sameTeam(g.away, team))
       .sort((x, y2) => (wantAll ? y2.round - x.round : 0) || String(x.date).localeCompare(String(y2.date)))
       .map((g) => ({ ...g, links: g.state === "post" ? linksFor(g, cc) : [] }));
     res.setHeader("Cache-Control", "private, max-age=300");
@@ -174,4 +108,4 @@ module.exports = async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 };
-module.exports.helpers = { canon, sameTeam, assignRounds, linksFor, fromTsdb };
+module.exports.helpers = { canon, sameTeam, linksFor, fromTsdb };
