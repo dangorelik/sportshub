@@ -58,6 +58,7 @@ async function scheduleNbaOfficial() {
       status: g.gameStatus, // 1 upcoming, 2 live, 3 final
       home: g.homeTeam.teamName, away: g.awayTeam.teamName,
       hScore: g.homeTeam.score, aScore: g.awayTeam.score,
+      link: g.homeTeam.teamTricode && g.awayTeam.teamTricode ? "https://www.nba.com/game/" + String(g.awayTeam.teamTricode).toLowerCase() + "-vs-" + String(g.homeTeam.teamTricode).toLowerCase() + "-" + g.gameId : "",
     });
   }
   return save("sched", games);
