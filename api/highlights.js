@@ -220,7 +220,7 @@ function collegeNames(full) {
 
 const LEAGUES = {
   NBA: { handle: "NBA", pages: 10, schedule: scheduleNba, names: nbaNames },
-  MLB: { handle: "MLB", pages: 20, clamp: 30, schedule: scheduleMlb, names: mlbNames },
+  MLB: { handle: "MLB", extraPlaylists: ["PLL-lmlkrmJakIJrecH1tPCFgbLBGVpMrT"], pages: 20, clamp: 30, schedule: scheduleMlb, names: mlbNames },
   NFL: { handle: "NFL", pages: 20, clamp: 56, schedule: scheduleNfl, names: nflNames },
   College: { handle: "WisconsinBadgers", pages: 20, clamp: 120, schedule: scheduleWisc, names: collegeNames, exclude: /basketball|hockey|volleyball|soccer|softball|baseball|wrestling|swimming|track|golf|tennis|rowing|cross country|lacrosse|gymnastics|fencing/ },
 };
@@ -243,6 +243,26 @@ async function uploads(handle, pages, from) {
     }
     token = p.nextPageToken;
     if (!token || items[items.length - 1].published.slice(0, 10) < from) break;
+  }
+  return save(key, items);
+}
+
+// Extra playlists named in LEAGUES (for example a recap playlist). Read in full, up to a few pages.
+async function playlistVideos(pid, pages) {
+  const key = "pl|" + pid;
+  const hit = fresh(key, 15 * 60e3);
+  if (hit) return hit;
+  const items = [];
+  let token;
+  for (let n = 0; n < pages; n++) {
+    const p = await yt("playlistItems", { part: "snippet", playlistId: pid, maxResults: "50", ...(token ? { pageToken: token } : {}) });
+    for (const i of p.items || []) {
+      const th = i.snippet.thumbnails || {};
+      if (!i.snippet.resourceId) continue;
+      items.push({ id: i.snippet.resourceId.videoId, title: i.snippet.title, published: i.snippet.publishedAt, thumb: (th.medium || th.default || {}).url || "" });
+    }
+    token = p.nextPageToken;
+    if (!token) break;
   }
   return save(key, items);
 }
@@ -322,8 +342,12 @@ module.exports = async (req, res) => {
       const floor = addDays(to, -L.clamp);
       if (from < floor) { from = floor; note = "Showing the most recent " + (L.clamp + 1) + " days only."; }
     }
-    const [sch, vids] = await Promise.all([L.schedule(from, to), uploads(L.handle, L.pages, from)]);
-    const oldest = vids.length ? vids[vids.length - 1].published.slice(0, 10) : "9999-12-31";
+    const [sch, base] = await Promise.all([L.schedule(from, to), uploads(L.handle, L.pages, from)]);
+    const vids = base.slice();
+    for (const pid of L.extraPlaylists || []) {
+      try { const more = await playlistVideos(pid, 4); const seen = new Set(vids.map((v) => v.id)); for (const v of more) if (!seen.has(v.id)) vids.push(v); } catch (e) { /* optional source: ignore failures */ }
+    }
+    const oldest = base.length ? base[base.length - 1].published.slice(0, 10) : "9999-12-31";
     const out = sch.games
       .filter((g) => g.date >= from && g.date <= to && (!team || team.endsWith(g.home) || team.endsWith(g.away)))
       .sort((a, b) => b.date.localeCompare(a.date) || String(a.id).localeCompare(String(b.id)))
