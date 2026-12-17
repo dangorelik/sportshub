@@ -80,9 +80,32 @@ function recapFor(g, items) {
   return null;
 }
 
+// Exact Sport5 pages, kept in data/sport5-links.json (one line per game: both clubs, the score, the link).
+// Sport5 blocks automatic reading, so this list is filled in by hand.
+let SPORT5_LINKS = [];
+try { SPORT5_LINKS = require("../data/sport5-links.json"); } catch (e) { /* optional file */ }
+function sport5For(g) {
+  for (const e of SPORT5_LINKS) {
+    if (!e || !e.url || !Array.isArray(e.teams) || e.teams.length !== 2) continue;
+    const fwd = sameTeam(g.home, e.teams[0]) && sameTeam(g.away, e.teams[1]);
+    const rev = sameTeam(g.home, e.teams[1]) && sameTeam(g.away, e.teams[0]);
+    if (!fwd && !rev) continue;
+    if (e.score) {
+      const [x, y] = String(e.score).split(/[-–:]/).map((t) => t.trim());
+      if (!((x == g.hScore && y == g.aScore) || (x == g.aScore && y == g.hScore))) continue;
+    }
+    if (e.date && Math.abs(Date.parse(e.date + "T12:00:00Z") - Date.parse(g.date)) > 36 * 3600e3) continue;
+    return e.url;
+  }
+  return null;
+}
+
 // Links shown on a finished game's card. Edit this function to change them per country.
 function linksFor(g, cc, items) {
-  const out = [{ label: cc === "IL" ? "Sport5" : "Sport5 (may only play in Israel)", url: SPORT5 }];
+  const s5 = sport5For(g);
+  const out = [s5
+    ? { label: cc === "IL" ? "Sport5 recap" : "Sport5 recap (may only play in Israel)", url: s5, direct: true }
+    : { label: cc === "IL" ? "Sport5" : "Sport5 (may only play in Israel)", url: SPORT5 }];
   const hit = recapFor(g, items || []);
   if (hit) out.push({ label: "Maariv recap", url: hit.url, direct: true });
   else out.push({ label: "Maariv", url: MAARIV[canon(g.home)] || MAARIV[canon(g.away)] || VOD_URL });
@@ -162,11 +185,11 @@ module.exports = async (req, res) => {
       .filter((g) => !team || sameTeam(g.home, team) || sameTeam(g.away, team))
       .sort((x, y2) => (wantAll ? y2.round - x.round : 0) || String(x.date).localeCompare(String(y2.date)))
       .map((g) => ({ ...g, links: g.state === "post" ? linksFor(g, cc, vod.items) : [] }));
-    const matched = games.filter((g) => g.links.some((l) => l.direct)).length;
+    const matched = games.filter((g) => g.links.some((l) => l.direct && /maariv/.test(l.url))).length;
     res.setHeader("Cache-Control", "private, max-age=300");
     res.status(200).json({ round: out.round, games, source, estimated: out.estimated, country: cc, maariv: { ok: vod.ok, listed: vod.items.length, matched, why: vod.why || "" } });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 };
-module.exports.helpers = { canon, sameTeam, linksFor, fromTsdb, parseVod, recapFor, heb };
+module.exports.helpers = { canon, sameTeam, linksFor, fromTsdb, parseVod, recapFor, heb, sport5For };

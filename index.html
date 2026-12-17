@@ -72,6 +72,7 @@ h3{margin:0 0 8px;font-size:16px}
       <div class="row gap" id="quick"></div></div>
       <div id="roundBox" hidden><label class="gap">Season</label><select id="season"></select><label class="gap">Round</label><select id="round"></select></div>
     </div>
+    <div class="card" id="scoresBox"><label class="sw"><input type="checkbox" id="scores">Show results (scores)</label></div>
     <button id="go">Search</button>
     <div class="card res gap" id="res" hidden></div>
     <div id="standBox" hidden></div>
@@ -109,7 +110,7 @@ const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c);}
 const fmt=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
 const names={search:"Search",fav:"Favorites",set:"Settings"};
 const notes={search:"Your results will appear here once video search is connected (Stages 2 and 3).",fav:"Saved videos will appear here (Stage 4).",set:"Preferences will live here (Stage 4)."};
-let st={league:"NBA",sport:"Football",conf:"",past:false,season:"2026",round:"",region:(()=>{try{return localStorage.getItem("region")||""}catch(e){return ""}})(),team:"All Teams",mode:"day",date:iso(ago(1)),tab:"home"};
+let st={league:"NBA",sport:"Football",conf:"",past:false,showScores:(()=>{try{return localStorage.getItem("showScores")==="1"}catch(e){return false}})(),last:null,season:"2026",round:"",region:(()=>{try{return localStorage.getItem("region")||""}catch(e){return ""}})(),team:"All Teams",mode:"day",date:iso(ago(1)),tab:"home"};
 
 function draw(){
   $("#leagues").innerHTML=Object.keys(L).map(k=>`<button class="tab${k===st.league?" on":""}" data-l="${k}">${k}</button>`).join("");
@@ -122,7 +123,7 @@ function draw(){
   const q=[["Yesterday","day",iso(ago(1))],["2 Days Ago","day",iso(ago(2))],["Last 7 Days","week",""],["All Dates","all",""]];
   $("#quick").innerHTML=q.map(([t,m,d])=>`<button class="chip${st.mode===m&&(m!=="day"||st.date===d)?" on":""}" data-m="${m}" data-d="${d}">${t}</button>`).join("");
   
-  const hs=st.tab==="home"||st.tab==="stand";$("#home").hidden=!hs;$("#other").hidden=hs;$("#dateBox").hidden=st.tab!=="home"||st.league==="Israel";$("#roundBox").hidden=st.tab!=="home"||st.league!=="Israel";$("#go").hidden=st.tab!=="home";if(st.tab!=="home")$("#res").hidden=true;
+  const hs=st.tab==="home"||st.tab==="stand";$("#home").hidden=!hs;$("#other").hidden=hs;$("#dateBox").hidden=st.tab!=="home"||st.league==="Israel";$("#roundBox").hidden=st.tab!=="home"||st.league!=="Israel";$("#go").hidden=st.tab!=="home";$("#scoresBox").hidden=st.tab!=="home";$("#scores").checked=st.showScores;if(st.tab!=="home")$("#res").hidden=true;
   if(st.tab!=="home"){$("#other h2").textContent=names[st.tab];$("#otherTxt").textContent=notes[st.tab];}
   $("#season").innerHTML=[["2026","2026-27"],["2025","2025-26"]].map(([v,t])=>`<option value="${v}"${v===st.season?" selected":""}>${t}</option>`).join("");
   $("#round").innerHTML='<option value="">Latest round</option><option value="all"'+(st.round==="all"?" selected":"")+'>All rounds</option>'+Array.from({length:26},(_,i)=>i+1).map(k=>`<option value="${k}"${String(k)===st.round?" selected":""}>Round ${k}</option>`).join("");
@@ -155,24 +156,35 @@ const card=g=>{
   else if(g.state==="missing")body=`<div class="warn">⚠️ Highlights missing for this game</div>`;
   else if(g.state==="unchecked")body=`<div class="mu">Not checked: older than the videos loaded so far.</div>`;
   else body=`<div class="mu">${g.state==="live"?"In progress":g.state==="postponed"?"Postponed":"Upcoming"}</div>`;
-  return `<div class="game"><strong>${esc(g.away)} at ${esc(g.home)}</strong><div class="mu">Game date ${fmt(parse(g.date))}${g.week?" · Week "+g.week:""}${fin?" · Final "+g.aScore+"–"+g.hScore:""}</div>${body}</div>`;
+  return `<div class="game"><strong>${esc(g.away)} at ${esc(g.home)}</strong><div class="mu">Game date ${fmt(parse(g.date))}${g.week?" · Week "+g.week:""}${fin?(st.showScores?" · Final "+g.aScore+"–"+g.hScore:" · Final"):""}</div>${body}</div>`;
 };
 const logo=(u,n)=>u?`<img class="logo" src="${esc(u)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:`<span class="logo ph">${esc(n.slice(0,1))}</span>`;
+function bindPlay(r){r.querySelectorAll("[data-v]").forEach(el=>el.onclick=()=>{el.classList.add("play");el.innerHTML=`<iframe src="https://www.youtube.com/embed/${el.dataset.v}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px"></iframe>`;});}
+function renderIl(d){
+  const r=$("#res");
+  const when=g=>new Date(g.date).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const rows=d.games.map((g,i)=>{
+    const head=d.round==="all"&&(i===0||d.games[i-1].round!==g.round)?`<h3 class="rh">Round ${g.round}</h3>`:"";
+    const mid=g.state==="post"?(st.showScores?`${esc(g.hScore)} – ${esc(g.aScore)}`:"vs"):g.state==="in"?"Live":"vs";
+    const btns=g.links&&g.links.length?`<div class="btns">${g.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">▶ ${esc(l.label)} ↗</a>`).join("")}</div>`:"";
+    return head+`<div class="game"><div class="match"><div class="side">${logo(g.hLogo,g.home)}<span>${esc(g.home)}</span></div><div class="mid"><strong>${mid}</strong><span class="mu">${when(g)}</span></div><div class="side">${logo(g.aLogo,g.away)}<span>${esc(g.away)}</span></div></div>${btns}</div>`;
+  }).join("");
+  r.innerHTML=`<strong>Season ${esc(st.season)}-${+st.season+1-2000} · ${d.round==="all"?"All rounds":"Round "+d.round}</strong>`+(rows||`<p class="mu">No games found for this round and team.</p>`)+`<div class="mu" style="margin-top:8px">${d.estimated?"Rounds are estimated from the schedule order. ":""}Buttons open the source's video page.${d.source?" Source: "+esc(d.source)+".":""}${d.maariv?(d.maariv.ok?" Maariv: "+d.maariv.listed+" recaps read, "+d.maariv.matched+" matched.":" Maariv list unavailable"+(d.maariv.why?" ("+esc(d.maariv.why)+")":"")+"."):""}${d.country?" Region: "+esc(d.country)+".":""}</div>`;
+}
 async function searchIsrael(){
   const r=$("#res");r.hidden=false;r.textContent="Loading…";
   try{
     const q=new URLSearchParams({country:st.region,season:st.season,round:st.round,team:st.team==="All Teams"?"":st.team});
     const res=await fetch("/api/israel?"+q);const d=await res.json();
     if(!res.ok)throw new Error(d.error||"Request failed");
-    const when=g=>new Date(g.date).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-    const rows=d.games.map((g,i)=>{
-      const head=d.round==="all"&&(i===0||d.games[i-1].round!==g.round)?`<h3 class="rh">Round ${g.round}</h3>`:"";
-      const mid=g.state==="post"?`${esc(g.hScore)} – ${esc(g.aScore)}`:g.state==="in"?"Live":"vs";
-      const btns=g.links&&g.links.length?`<div class="btns">${g.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">▶ ${esc(l.label)} ↗</a>`).join("")}</div>`:"";
-      return head+`<div class="game"><div class="match"><div class="side">${logo(g.hLogo,g.home)}<span>${esc(g.home)}</span></div><div class="mid"><strong>${mid}</strong><span class="mu">${when(g)}</span></div><div class="side">${logo(g.aLogo,g.away)}<span>${esc(g.away)}</span></div></div>${btns}</div>`;
-    }).join("");
-    r.innerHTML=`<strong>Season ${esc(st.season)}-${+st.season+1-2000} · ${d.round==="all"?"All rounds":"Round "+d.round}</strong>`+(rows||`<p class="mu">No games found for this round and team.</p>`)+`<div class="mu" style="margin-top:8px">${d.estimated?"Rounds are estimated from the schedule order. ":""}Buttons open the source's video page.${d.source?" Source: "+esc(d.source)+".":""}${d.maariv?(d.maariv.ok?" Maariv: "+d.maariv.listed+" recaps read, "+d.maariv.matched+" matched.":" Maariv list unavailable"+(d.maariv.why?" ("+esc(d.maariv.why)+")":"")+"."):""}${d.country?" Region: "+esc(d.country)+".":""}</div>`;
+    st.last={k:"il",d};renderIl(d);
   }catch(e){r.textContent="Could not load games: "+e.message;}
+}
+function renderGames(d){
+  const r=$("#res");
+  r.innerHTML=d.games.length?d.games.map(card).join(""):"No games found for this team and date.";
+  r.innerHTML+=`<div class="mu" style="margin-top:8px">Schedule source: ${esc(d.source)}${d.note?" · "+esc(d.note):""}${d.country?" · Region: "+esc(d.country):""}</div>`;
+  bindPlay(r);
 }
 async function search(){
   const r=$("#res");r.hidden=false;r.textContent="Loading…";
@@ -184,9 +196,7 @@ async function search(){
   try{
     const res=await fetch("/api/highlights?"+q);const d=await res.json();
     if(!res.ok)throw new Error(d.error||"Request failed");
-    r.innerHTML=d.games.length?d.games.map(card).join(""):"No games found for this team and date.";
-    r.innerHTML+=`<div class="mu" style="margin-top:8px">Schedule source: ${esc(d.source)}${d.note?" · "+esc(d.note):""}${d.country?" · Region: "+esc(d.country):""}</div>`;
-    r.querySelectorAll("[data-v]").forEach(el=>el.onclick=()=>{el.classList.add("play");el.innerHTML=`<iframe src="https://www.youtube.com/embed/${el.dataset.v}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px"></iframe>`;});
+    st.last={k:"g",d};renderGames(d);
   }catch(e){r.textContent="Could not load highlights: "+e.message;}
 }
 document.addEventListener("click",e=>{
@@ -199,7 +209,7 @@ document.addEventListener("click",e=>{
   draw();
 });
 $("#team").addEventListener("change",e=>{st.team=e.target.value;if(st.tab==="stand")draw();});
-document.addEventListener("change",e=>{if(e.target.id==="past"){st.past=e.target.checked;draw();}if(e.target.id==="season")st.season=e.target.value;if(e.target.id==="round")st.round=e.target.value;if(e.target.id==="region"){st.region=e.target.value;try{localStorage.setItem("region",st.region)}catch(_){}}});
+document.addEventListener("change",e=>{if(e.target.id==="past"){st.past=e.target.checked;draw();}if(e.target.id==="scores"){st.showScores=e.target.checked;try{localStorage.setItem("showScores",st.showScores?"1":"0")}catch(_){}if(st.last&&!$("#res").hidden){st.last.k==="il"?renderIl(st.last.d):renderGames(st.last.d);}}if(e.target.id==="season")st.season=e.target.value;if(e.target.id==="round")st.round=e.target.value;if(e.target.id==="region"){st.region=e.target.value;try{localStorage.setItem("region",st.region)}catch(_){}}});
 
 draw();
 </script>
