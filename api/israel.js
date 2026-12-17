@@ -69,15 +69,21 @@ function recapFor(g, items) {
   const A = hebVariants(g.home), B = hebVariants(g.away);
   if (!A || !B) return null;
   const recent = Date.now() - Date.parse(g.date) < 10 * 864e5;
-  let plain = null;
+  // Ranking: result in the title AND "צפו בתקציר" > result in the title > "צפו בתקציר" > any other recent video
+  let best = null, bestRank = 0;
   for (const r of items) {
     if (!A.some((v) => r.norm.includes(v)) || !B.some((v) => r.norm.includes(v))) continue;
+    const recap = /צפו\s+בתקציר/.test(r.title || "");
+    let rank;
     if (r.score) {
       const [x, y] = r.score;
-      if ((x == g.hScore && y == g.aScore) || (x == g.aScore && y == g.hScore)) return r; // result in the title: always preferred
-    } else if (recent && !plain) plain = r;
+      if (!((x == g.hScore && y == g.aScore) || (x == g.aScore && y == g.hScore))) continue;
+      rank = recap ? 4 : 3;
+    } else if (recent) rank = recap ? 2 : 1;
+    else continue;
+    if (rank > bestRank) { best = r; bestRank = rank; }
   }
-  return plain;
+  return best;
 }
 
 // Exact Sport5 pages, kept in data/sport5-links.json (one line per game: both clubs, the score, the link).
